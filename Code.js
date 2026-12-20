@@ -72,6 +72,63 @@ function isAdminId_(id) {
   return ADMIN_IDS.indexOf(String(id || '').trim()) !== -1;
 }
 
+// ---------- Admin session ----------
+// Admin actions must prove who's asking. Knowing an admin's ID is not
+// enough (IDs aren't secret), so authenticate() hands a logged-in admin a
+// random session token and every admin function requires it. Tokens live
+// in CacheService, refresh on use, and expire after 6 hours of inactivity.
+const ADMIN_TOKEN_TTL_SECONDS = 21600;
+
+function adminTokenKey_(token) {
+  return 'admintoken_' + token;
+}
+
+function issueAdminToken_(adminId) {
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put(adminTokenKey_(token), String(adminId), ADMIN_TOKEN_TTL_SECONDS);
+  return token;
+}
+
+function requireAdmin_(token) {
+  const t = String(token || '').trim();
+  if (!t) throw new Error('Not authorized');
+  const cache = CacheService.getScriptCache();
+  const id = cache.get(adminTokenKey_(t));
+  if (!id || !isAdminId_(id)) {
+    throw new Error('Your admin session has expired. Please log out and log in again.');
+  }
+  cache.put(adminTokenKey_(t), id, ADMIN_TOKEN_TTL_SECONDS);
+  return id;
+}
+
+function adminLogout(token) {
+  const t = String(token || '').trim();
+  if (t) CacheService.getScriptCache().remove(adminTokenKey_(t));
+  return { ok: true };
+}
+
+// Serializes sheet writes so two admin actions (or an admin action and a
+// new registration) can't interleave and clobber each other's rows.
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Quiz lists are cached for a few minutes; call after any change to a quiz
+// tab so students see edits right away instead of after the cache expires.
+function invalidateQuizCaches_() {
+  const keys = ['testList', 'categorySummary'];
+  Object.keys(CATEGORY_PREFIX_MAP).forEach(function (prefix) {
+    keys.push('categoryTests_' + CATEGORY_PREFIX_MAP[prefix]);
+  });
+  CacheService.getScriptCache().removeAll(keys);
+}
+
 // ---------- Online presence ----------
 // Simple polling-based "who's online" count: the frontend calls heartbeat()
 // every ~25s while logged in, and each call both refreshes the caller's own
@@ -131,7 +188,18 @@ const API_FUNCTIONS_ = {
   requestPasswordReset: requestPasswordReset,
   resetPasswordWithCode: resetPasswordWithCode,
   submitContactRequest: submitContactRequest,
-  heartbeat: heartbeat
+  heartbeat: heartbeat,
+  // Admin panel (every one of these requires a valid admin session token)
+  adminLogout: adminLogout,
+  adminListMembers: adminListMembers,
+  adminSaveMember: adminSaveMember,
+  adminDeleteMember: adminDeleteMember,
+  adminAddMember: adminAddMember,
+  adminListTopics: adminListTopics,
+  adminGetQuestions: adminGetQuestions,
+  adminSaveQuestion: adminSaveQuestion,
+  adminDeleteQuestion: adminDeleteQuestion,
+  adminCreateTopic: adminCreateTopic
 };
 
 function handleApiRequest_(action, argsJson) {
@@ -185,6 +253,9 @@ function authenticate(studentId, password) {
     if (!id) continue;
     if (id.toLowerCase() === idIn && pw === pwIn) {
       const status = String(data[i][5] || '').trim().toLowerCase();
+      if (status === 'suspended') {
+        return { ok: false, suspended: true };
+      }
       if (status && status !== 'approved') {
         return { ok: false, pending: true };
       }
@@ -195,6 +266,7 @@ function authenticate(studentId, password) {
       const trial = trialInfoFromRow_(data[i]);
       return {
         ok: true, id: id, name: name, isAdmin: isAdmin,
+        adminToken: isAdmin ? issueAdminToken_(id) : null,
         trialDaysLeft: trial.trialDaysLeft, trialExpired: trial.trialExpired
       };
     }
@@ -214,8 +286,8 @@ function getMaintenanceStatus() {
   return { enabled: isMaintenanceMode_() };
 }
 
-function setMaintenanceMode(requesterId, enabled) {
-  if (!isAdminId_(requesterId)) throw new Error('Not authorized');
+function setMaintenanceMode(adminToken, enabled) {
+  requireAdmin_(adminToken);
   PropertiesService.getScriptProperties().setProperty('MAINTENANCE_MODE', enabled ? 'true' : 'false');
   return { ok: true, enabled: !!enabled };
 }
@@ -236,35 +308,16 @@ function registerMember(fields) {
     throw new Error('Name, email, and password are required.');
   }
 
-  const sheet = getSheet_('Members');
-  const data = sheet.getDataRange().getValues();
-  const emailLower = email.toLowerCase();
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][0] || '').trim().toLowerCase() === emailLower) {
-      throw new Error('This email is already registered.');
-    }
-  }
-
-  if (String(sheet.getRange(1, 6).getValue() || '').trim() === '') {
-    sheet.getRange(1, 6).setValue('Status');
-  }
-  if (String(sheet.getRange(1, 7).getValue() || '').trim() === '') {
-    sheet.getRange(1, 7).setValue('Trial Ends');
-  }
-  if (String(sheet.getRange(1, 8).getValue() || '').trim() === '') {
-    sheet.getRange(1, 8).setValue('Trial Countdown');
-  }
-
   const trialEnd = new Date();
   trialEnd.setMonth(trialEnd.getMonth() + TRIAL_MONTHS);
 
-  // Columns D (Referral Code) and E (Gcash confirmation) are left blank —
-  // kept so the sheet's column layout stays compatible with older rows.
-  sheet.appendRow([email, name, password, '', '', 'Approved', trialEnd, '']);
-  const newRow = sheet.getLastRow();
-  sheet.getRange(newRow, 8).setFormula(
-    '=IF(TODAY()>G' + newRow + ',"Expired",DATEDIF(TODAY(),G' + newRow + ',"D")&" days left")'
-  );
+  withLock_(function () {
+    const sheet = getSheet_('Members');
+    if (findMemberRow_(sheet, email) !== -1) {
+      throw new Error('This email is already registered.');
+    }
+    appendMemberRow_(sheet, email, name, password, 'Approved', trialEnd);
+  });
 
   MailApp.sendEmail({
     to: getNotifyEmails_(),
@@ -277,6 +330,380 @@ function registerMember(fields) {
   });
 
   return { ok: true };
+}
+
+// ---------- Members sheet helpers ----------
+// Text-typed cells matter here: without it Sheets turns "012345" into the
+// number 12345 (so that password could never match what the person types)
+// and "1/2" or "3-4" into dates.
+function setText_(range, value) {
+  range.setNumberFormat('@');
+  range.setValue(value);
+}
+
+function ensureMemberHeaders_(sheet) {
+  [[6, 'Status'], [7, 'Trial Ends'], [8, 'Trial Countdown']].forEach(function (h) {
+    const cell = sheet.getRange(1, h[0]);
+    if (String(cell.getValue() || '').trim() === '') cell.setValue(h[1]);
+  });
+}
+
+function findMemberRow_(sheet, email) {
+  const target = String(email || '').trim().toLowerCase();
+  if (!target) return -1;
+  const col = sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), 1).getValues();
+  for (let i = 1; i < col.length; i++) {
+    if (String(col[i][0] || '').trim().toLowerCase() === target) return i + 1;
+  }
+  return -1;
+}
+
+function trialCountdownFormula_(row) {
+  return '=IF(TODAY()>G' + row + ',"Expired",DATEDIF(TODAY(),G' + row + ',"D")&" days left")';
+}
+
+function setTrialEnd_(sheet, row, date) {
+  const cell = sheet.getRange(row, 7);
+  cell.setNumberFormat('yyyy-mm-dd');
+  cell.setValue(date);
+  sheet.getRange(row, 8).setFormula(trialCountdownFormula_(row));
+}
+
+// Columns D (Referral Code) and E (Gcash confirmation) are left blank —
+// kept so the sheet's column layout stays compatible with older rows.
+function appendMemberRow_(sheet, email, name, password, status, trialEnd) {
+  ensureMemberHeaders_(sheet);
+  const row = sheet.getLastRow() + 1;
+  if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+  const range = sheet.getRange(row, 1, 1, 7);
+  range.setNumberFormats([['@', '@', '@', '@', '@', '@', 'yyyy-mm-dd']]);
+  range.setValues([[email, name, password, '', '', status, trialEnd || '']]);
+  if (trialEnd) sheet.getRange(row, 8).setFormula(trialCountdownFormula_(row));
+  return row;
+}
+
+// Plain-object view of a Members row for the admin panel. Never includes
+// the password. Dates are sent as 'yyyy-MM-dd' strings because
+// google.script.run can't return Date objects.
+function memberFromRow_(row) {
+  const trial = trialInfoFromRow_(row);
+  let trialEnds = '';
+  if (row[6]) {
+    const d = new Date(row[6]);
+    if (!isNaN(d.getTime())) trialEnds = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  const email = String(row[0] || '').trim();
+  return {
+    email: email,
+    name: String(row[1] || '').trim(),
+    status: String(row[5] || '').trim() || 'Approved',
+    referral: String(row[3] || '').trim(),
+    gcash: String(row[4] || '').trim(),
+    trialEnds: trialEnds,
+    trialDaysLeft: trial.trialDaysLeft,
+    trialExpired: trial.trialExpired,
+    isAdmin: isAdminId_(email)
+  };
+}
+
+// 'yyyy-MM-dd' -> that day at 23:59 so the chosen date is the last day the
+// trial still works.
+function endOfDayFromYmd_(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+  if (!m) throw new Error('Trial end must be a date like 2027-03-31.');
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 0);
+  if (isNaN(d.getTime()) || d.getMonth() !== Number(m[2]) - 1) throw new Error('That date is not valid.');
+  return d;
+}
+
+const MEMBER_STATUSES_ = ['Approved', 'Pending', 'Suspended'];
+
+// ---------- Admin: members ----------
+function adminListMembers(adminToken) {
+  requireAdmin_(adminToken);
+  const data = getSheet_('Members').getDataRange().getValues();
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    if (!String(data[i][0] || '').trim()) continue;
+    out.push(memberFromRow_(data[i]));
+  }
+  return out;
+}
+
+// updates may contain: name, status, password (blank = unchanged),
+// trialEnds ('yyyy-MM-dd', or '' to clear the trial), extendMonths (adds to
+// whichever is later: the current end date or today).
+function adminSaveMember(adminToken, email, updates) {
+  requireAdmin_(adminToken);
+  const u = updates || {};
+  return withLock_(function () {
+    const sheet = getSheet_('Members');
+    const rowNum = findMemberRow_(sheet, email);
+    if (rowNum === -1) throw new Error('Member not found. Reload the list and try again.');
+    const current = sheet.getRange(rowNum, 1, 1, 8).getValues()[0];
+    const isAdminRow = isAdminId_(current[0]);
+    ensureMemberHeaders_(sheet);
+
+    if (u.name !== undefined) {
+      const name = String(u.name).trim();
+      if (!name) throw new Error('Name can\'t be empty.');
+      if (name.length > 100) throw new Error('Name is too long.');
+      setText_(sheet.getRange(rowNum, 2), name);
+    }
+    if (u.status !== undefined) {
+      const status = String(u.status).trim();
+      if (MEMBER_STATUSES_.indexOf(status) === -1) throw new Error('Invalid status.');
+      if (isAdminRow && status !== 'Approved') throw new Error('Admin accounts must stay Approved.');
+      setText_(sheet.getRange(rowNum, 6), status);
+    }
+    if (u.password !== undefined && String(u.password).trim() !== '') {
+      const pw = String(u.password).trim();
+      if (pw.length < 6) throw new Error('Password must be at least 6 characters.');
+      setText_(sheet.getRange(rowNum, 3), pw);
+    }
+    if (u.trialEnds !== undefined) {
+      if (String(u.trialEnds).trim() === '') {
+        sheet.getRange(rowNum, 7, 1, 2).clearContent();
+      } else {
+        setTrialEnd_(sheet, rowNum, endOfDayFromYmd_(u.trialEnds));
+      }
+    } else if (u.extendMonths) {
+      const n = Number(u.extendMonths);
+      if (!(n >= 1 && n <= 60)) throw new Error('Extend by 1 to 60 months.');
+      const existing = current[6] ? new Date(current[6]) : null;
+      const base = (existing && !isNaN(existing.getTime()) && existing.getTime() > Date.now())
+        ? new Date(existing.getTime()) : new Date();
+      base.setMonth(base.getMonth() + n);
+      setTrialEnd_(sheet, rowNum, base);
+    }
+    return memberFromRow_(sheet.getRange(rowNum, 1, 1, 8).getValues()[0]);
+  });
+}
+
+function adminDeleteMember(adminToken, email) {
+  requireAdmin_(adminToken);
+  return withLock_(function () {
+    if (isAdminId_(email)) throw new Error('Admin accounts can\'t be deleted here.');
+    const sheet = getSheet_('Members');
+    const rowNum = findMemberRow_(sheet, email);
+    if (rowNum === -1) throw new Error('Member not found. Reload the list and try again.');
+    sheet.deleteRow(rowNum);
+    return { ok: true };
+  });
+}
+
+// fields: name, email (their login), password, status (default Approved),
+// trialMonths (default TRIAL_MONTHS; 0 = no trial limit).
+function adminAddMember(adminToken, fields) {
+  requireAdmin_(adminToken);
+  const f = fields || {};
+  const name = String(f.name || '').trim();
+  const email = String(f.email || '').trim();
+  const password = String(f.password || '').trim();
+  const status = String(f.status || 'Approved').trim();
+  const months = (f.trialMonths === undefined || f.trialMonths === '') ? TRIAL_MONTHS : Number(f.trialMonths);
+
+  if (!name || !email || !password) throw new Error('Name, email and password are required.');
+  if (name.length > 100 || email.length > 100) throw new Error('Name or email is too long.');
+  if (password.length < 6) throw new Error('Password must be at least 6 characters.');
+  if (MEMBER_STATUSES_.indexOf(status) === -1) throw new Error('Invalid status.');
+  if (!(months >= 0 && months <= 60)) throw new Error('Trial months must be 0 to 60.');
+
+  let trialEnd = null;
+  if (months > 0) {
+    trialEnd = new Date();
+    trialEnd.setMonth(trialEnd.getMonth() + months);
+  }
+
+  return withLock_(function () {
+    const sheet = getSheet_('Members');
+    if (findMemberRow_(sheet, email) !== -1) throw new Error('That email is already registered.');
+    const row = appendMemberRow_(sheet, email, name, password, status, trialEnd);
+    return memberFromRow_(sheet.getRange(row, 1, 1, 8).getValues()[0]);
+  });
+}
+
+// ---------- Admin: questions ----------
+const NEW_QUESTION_HEADERS_ = ['Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Correct Answer', 'Rationale'];
+const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg' };
+
+function topicSheetNames_() {
+  return getQuestionSheetNames_().filter(function (name) {
+    return !!resolveCategory_(splitSheetName_(name).prefix);
+  });
+}
+
+function requireTopicSheet_(sheetName) {
+  if (topicSheetNames_().indexOf(String(sheetName)) === -1) throw new Error('Unknown topic.');
+  return getSheet_(sheetName);
+}
+
+function cleanQuestion_(q) {
+  const get = function (k) { return String(q && q[k] != null ? q[k] : '').trim(); };
+  const out = {
+    question: get('question'), A: get('A'), B: get('B'), C: get('C'), D: get('D'),
+    answer: get('answer').toUpperCase(), rationale: get('rationale')
+  };
+  if (!out.question) throw new Error('Please enter the question.');
+  ['A', 'B', 'C', 'D'].forEach(function (k) {
+    if (!out[k]) throw new Error('Please fill in Choice ' + k + '.');
+    if (out[k].length > 1000) throw new Error('Choice ' + k + ' is too long.');
+  });
+  if (['A', 'B', 'C', 'D'].indexOf(out.answer) === -1) throw new Error('Pick the correct answer (A, B, C or D).');
+  if (out.question.length > 3000) throw new Error('The question is too long.');
+  if (out.rationale.length > 5000) throw new Error('The rationale is too long.');
+  return out;
+}
+
+function adminListTopics(adminToken) {
+  requireAdmin_(adminToken);
+  const names = topicSheetNames_();
+  const dataBySheet = batchGetSheetValues_(names);
+  return names.map(function (name) {
+    const parts = splitSheetName_(name);
+    const data = dataBySheet[name] || [];
+    return {
+      sheet: name,
+      category: resolveCategory_(parts.prefix),
+      topic: parts.topic,
+      questionCount: countQuestionsFromData_(data),
+      editable: !!(data.length && deriveColumnLayout_(data[0]))
+    };
+  });
+}
+
+function adminGetQuestions(adminToken, sheetName) {
+  requireAdmin_(adminToken);
+  const sheet = requireTopicSheet_(sheetName);
+  const data = sheet.getDataRange().getValues();
+  const layout = data.length ? deriveColumnLayout_(data[0]) : null;
+  if (!layout) {
+    throw new Error('This tab has no "Question" / "Correct Answer" header row, so it can\'t be edited here.');
+  }
+  const cell = function (row, idx) { return idx === -1 ? '' : String(row[idx] == null ? '' : row[idx]); };
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    const q = {
+      row: i + 1,
+      question: cell(row, layout.question),
+      A: cell(row, layout.A), B: cell(row, layout.B), C: cell(row, layout.C), D: cell(row, layout.D),
+      answer: cell(row, layout.answer).trim().toUpperCase(),
+      rationale: cell(row, layout.rationale)
+    };
+    if (!q.question && !q.A && !q.B && !q.C && !q.D) continue;
+    q.valid = ['A', 'B', 'C', 'D'].indexOf(q.answer) !== -1 && !!q.question;
+    out.push(q);
+  }
+  return out;
+}
+
+// row = the sheet row to update, or null/0 to add a new question at the end.
+function adminSaveQuestion(adminToken, sheetName, row, q) {
+  requireAdmin_(adminToken);
+  const clean = cleanQuestion_(q);
+  return withLock_(function () {
+    const sheet = requireTopicSheet_(sheetName);
+    const lastCol = sheet.getLastColumn();
+    if (lastCol === 0) throw new Error('This tab is empty.');
+    const header = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const layout = deriveColumnLayout_(header);
+    if (!layout) throw new Error('This tab has no "Question" / "Correct Answer" header row, so it can\'t be edited here.');
+    ['A', 'B', 'C', 'D'].forEach(function (k) {
+      if (layout[k] === -1) throw new Error('This tab is missing the "Choice ' + k + '" header.');
+    });
+    const itemIdx = header.map(function (h) { return String(h || '').trim().toLowerCase(); }).indexOf('item #');
+    const lastRow = sheet.getLastRow();
+
+    let targetRow;
+    if (row) {
+      targetRow = Number(row);
+      if (!(targetRow >= 2 && targetRow <= lastRow)) throw new Error('That question no longer exists. Reload the list.');
+    } else {
+      targetRow = lastRow + 1;
+      if (targetRow > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+    }
+
+    const range = sheet.getRange(targetRow, 1, 1, lastCol);
+    const values = row ? range.getValues()[0] : new Array(lastCol).fill('');
+    const formats = range.getNumberFormats()[0];
+
+    const textCols = [layout.question, layout.A, layout.B, layout.C, layout.D, layout.answer];
+    values[layout.question] = clean.question;
+    values[layout.A] = clean.A;
+    values[layout.B] = clean.B;
+    values[layout.C] = clean.C;
+    values[layout.D] = clean.D;
+    values[layout.answer] = clean.answer;
+    if (layout.rationale !== -1) {
+      values[layout.rationale] = clean.rationale;
+      textCols.push(layout.rationale);
+    }
+    textCols.forEach(function (idx) { formats[idx] = '@'; });
+
+    if (!row && itemIdx !== -1) {
+      let maxItem = 0;
+      if (lastRow >= 2) {
+        sheet.getRange(2, itemIdx + 1, lastRow - 1, 1).getValues().forEach(function (r) {
+          const n = Number(r[0]);
+          if (!isNaN(n) && n > maxItem) maxItem = n;
+        });
+      }
+      values[itemIdx] = maxItem + 1;
+      formats[itemIdx] = '0';
+    }
+
+    range.setNumberFormats([formats]);
+    range.setValues([values]);
+    invalidateQuizCaches_();
+    return { ok: true, row: targetRow };
+  });
+}
+
+// expectedQuestion guards against deleting the wrong row if the sheet was
+// edited by hand since the list was loaded.
+function adminDeleteQuestion(adminToken, sheetName, row, expectedQuestion) {
+  requireAdmin_(adminToken);
+  return withLock_(function () {
+    const sheet = requireTopicSheet_(sheetName);
+    const lastCol = sheet.getLastColumn();
+    const layout = lastCol ? deriveColumnLayout_(sheet.getRange(1, 1, 1, lastCol).getValues()[0]) : null;
+    if (!layout) throw new Error('This tab has no "Question" / "Correct Answer" header row.');
+    const targetRow = Number(row);
+    if (!(targetRow >= 2 && targetRow <= sheet.getLastRow())) {
+      throw new Error('That question no longer exists. Reload the list.');
+    }
+    const actual = String(sheet.getRange(targetRow, layout.question + 1).getValue() || '').trim().slice(0, 80);
+    if (actual !== String(expectedQuestion || '').trim().slice(0, 80)) {
+      throw new Error('The sheet changed since you loaded it. Reload the list and try again.');
+    }
+    sheet.deleteRow(targetRow);
+    invalidateQuizCaches_();
+    return { ok: true };
+  });
+}
+
+// Creates the quiz tab "<Prefix> - <Topic>" with the standard header row so
+// admins never have to touch the spreadsheet to add a topic.
+function adminCreateTopic(adminToken, category, topic) {
+  requireAdmin_(adminToken);
+  const prefix = CANONICAL_PREFIX_[category];
+  if (!prefix) throw new Error('Pick a category.');
+  const clean = String(topic || '').replace(/\s+/g, ' ').trim();
+  if (!clean) throw new Error('Enter a topic name.');
+  if (clean.length > 60) throw new Error('Topic name is too long (60 characters max).');
+  if (/[\[\]*?:\/\\]/.test(clean)) throw new Error('Topic name can\'t contain [ ] * ? : / \\');
+  const name = prefix + ' - ' + clean;
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const exists = ss.getSheets().some(function (s) { return s.getName().toLowerCase() === name.toLowerCase(); });
+    if (exists) throw new Error('A topic named "' + name + '" already exists.');
+    const sheet = ss.insertSheet(name);
+    sheet.getRange(1, 1, 1, NEW_QUESTION_HEADERS_.length).setValues([NEW_QUESTION_HEADERS_]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    invalidateQuizCaches_();
+    return { ok: true, sheet: name };
+  });
 }
 
 // ---------- Forgot password ----------
@@ -726,8 +1153,8 @@ function saveResult(record) {
   return { ok: true };
 }
 
-function getResultsSummary(requesterId) {
-  if (!isAdminId_(requesterId)) throw new Error('Not authorized');
+function getResultsSummary(adminToken) {
+  requireAdmin_(adminToken);
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName('Quiz Results');

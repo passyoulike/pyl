@@ -269,6 +269,53 @@
   table.leaderboard tbody tr:nth-child(even) { background: #fafcfb; }
   table.leaderboard td.pct-cell { font-weight: 700; }
   table.leaderboard td.rank-cell { color: var(--muted); font-size: 12px; width: 30px; }
+
+  /* ---------- Admin panel ---------- */
+  .adm-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .adm-toolbar .search-box { margin-bottom: 0; flex: 1 1 100%; }
+  .adm-select, .adm-input {
+    width: 100%; padding: 10px 11px; border: 1px solid #d6ddda; border-radius: 8px; font-size: 16px;
+    font-family: inherit; background: #fbfdfc; color: var(--text);
+  }
+  .adm-toolbar .adm-select { flex: 1; width: auto; min-width: 0; }
+  .adm-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+  .adm-item {
+    background: var(--card); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+  }
+  .adm-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .adm-name { font-weight: 700; font-size: 14.5px; color: var(--text); word-break: break-word; }
+  .adm-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+  .adm-count { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .adm-cat {
+    font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.05em; margin: 18px 0 8px;
+  }
+  .adm-qtext {
+    font-size: 13.5px; color: var(--text); line-height: 1.45; margin-top: 4px;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .adm-editor { border-top: 1px solid #e6ece9; margin-top: 12px; padding-top: 2px; }
+  .adm-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .adm-msg { display: none; border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 14px; }
+  .adm-msg.show { display: block; }
+  .adm-msg.ok { background: #eaf6ee; color: var(--correct); border: 1px solid #b9e0c3; }
+  .adm-msg.err { background: #fdecea; color: var(--incorrect); border: 1px solid #f5c2be; }
+  .topic-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
+  .topic-row:hover { box-shadow: 0 6px 18px rgba(15,92,77,0.14); }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+  .pill.ok { background: rgba(27,122,61,0.12); color: var(--correct); }
+  .pill.warn { background: #fff1cf; color: #7a5a0a; }
+  .pill.bad { background: rgba(179,38,30,0.12); color: var(--incorrect); }
+  .pill.gray { background: #e8eeec; color: var(--muted); }
+  .mini-btn {
+    border: 1px solid #cfd8d4; background: #fff; color: var(--text); border-radius: 7px;
+    padding: 7px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .mini-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .mini-btn.danger { color: var(--incorrect); border-color: #f0bcb8; }
+  .mini-btn.danger.armed { background: var(--incorrect); color: #fff; border-color: var(--incorrect); }
+  .mini-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -443,6 +490,129 @@
   </main>
 </div>
 
+<!-- ===================== ADMIN PANEL VIEW (admin only) ===================== -->
+<div id="adminView" class="view">
+  <header>
+    <div class="brand">Admin Panel</div>
+    <div class="progress" id="adminSubtitle"></div>
+    <button class="pill-btn" id="adminBackBtn">Back to Dashboard</button>
+  </header>
+  <main>
+    <div class="auth-tabs" style="margin-top:0;">
+      <button type="button" class="auth-tab active" id="adminTabMembers">Members</button>
+      <button type="button" class="auth-tab" id="adminTabQuestions">Questions</button>
+    </div>
+    <div id="adminMsg" class="adm-msg"></div>
+
+    <!-- ---- Members ---- -->
+    <div id="adminMembersPanel" class="auth-panel active">
+      <div class="adm-toolbar">
+        <input type="text" id="memSearch" class="search-box" placeholder="Search name or email...">
+        <select id="memFilter" class="adm-select">
+          <option value="all">All members</option>
+          <option value="Approved">Approved</option>
+          <option value="Pending">Pending</option>
+          <option value="Suspended">Suspended</option>
+          <option value="expiring">Trial ends within 14 days</option>
+          <option value="expired">Trial expired</option>
+        </select>
+        <button type="button" class="mini-btn primary" id="memAddToggle">+ Add member</button>
+      </div>
+      <form id="memAddForm" class="adm-item" style="display:none;" autocomplete="off">
+        <label class="adm-label" style="margin-top:0;" for="memNewName">Name</label>
+        <input type="text" id="memNewName" placeholder="Full name" required>
+        <label class="adm-label" for="memNewEmail">Email (their login)</label>
+        <input type="text" id="memNewEmail" placeholder="you@example.com" required>
+        <label class="adm-label" for="memNewPassword">Password</label>
+        <input type="text" id="memNewPassword" placeholder="At least 6 characters" required>
+        <label class="adm-label" for="memNewStatus">Status</label>
+        <select id="memNewStatus" class="adm-select">
+          <option>Approved</option>
+          <option>Pending</option>
+          <option>Suspended</option>
+        </select>
+        <label class="adm-label" for="memNewTrial">Trial length</label>
+        <select id="memNewTrial" class="adm-select">
+          <option value="5">5 months</option>
+          <option value="1">1 month</option>
+          <option value="3">3 months</option>
+          <option value="6">6 months</option>
+          <option value="12">12 months</option>
+          <option value="0">No trial limit</option>
+        </select>
+        <div class="adm-actions">
+          <button type="submit" class="mini-btn primary" id="memAddSubmit">Add member</button>
+          <button type="button" class="mini-btn" id="memAddCancel">Cancel</button>
+        </div>
+      </form>
+      <p class="adm-count" id="memCount"></p>
+      <div id="memList"><div class="loading">Loading members...</div></div>
+    </div>
+
+    <!-- ---- Questions ---- -->
+    <div id="adminQuestionsPanel" class="auth-panel">
+      <div id="qTopicView">
+        <div class="adm-toolbar">
+          <input type="text" id="qTopicSearch" class="search-box" placeholder="Search topics...">
+          <button type="button" class="mini-btn primary" id="qNewTopicToggle">+ New topic</button>
+        </div>
+        <form id="qNewTopicForm" class="adm-item" style="display:none;" autocomplete="off">
+          <label class="adm-label" style="margin-top:0;" for="qNewTopicCategory">Category</label>
+          <select id="qNewTopicCategory" class="adm-select">
+            <option>MCN - Maternal &amp; Child</option>
+            <option>Medical Surgical Nursing</option>
+          </select>
+          <label class="adm-label" for="qNewTopicName">Topic name</label>
+          <input type="text" id="qNewTopicName" placeholder="e.g. Hematology" required>
+          <div class="adm-actions">
+            <button type="submit" class="mini-btn primary" id="qNewTopicSubmit">Create topic</button>
+            <button type="button" class="mini-btn" id="qNewTopicCancel">Cancel</button>
+          </div>
+        </form>
+        <div id="qTopicList"><div class="loading">Loading topics...</div></div>
+      </div>
+
+      <div id="qEditorView" style="display:none;">
+        <div class="adm-toolbar">
+          <button type="button" class="mini-btn" id="qBackBtn">&larr; Topics</button>
+          <strong id="qTopicTitle" style="font-size:14px;"></strong>
+        </div>
+        <div class="adm-toolbar">
+          <input type="text" id="qSearch" class="search-box" placeholder="Search questions...">
+          <button type="button" class="mini-btn primary" id="qAddBtn">+ Add question</button>
+        </div>
+        <form id="qForm" class="adm-item" style="display:none;" autocomplete="off">
+          <label class="adm-label" style="margin-top:0;" for="qfQuestion">Question</label>
+          <textarea id="qfQuestion" required></textarea>
+          <label class="adm-label" for="qfA">Choice A</label>
+          <input type="text" id="qfA" required>
+          <label class="adm-label" for="qfB">Choice B</label>
+          <input type="text" id="qfB" required>
+          <label class="adm-label" for="qfC">Choice C</label>
+          <input type="text" id="qfC" required>
+          <label class="adm-label" for="qfD">Choice D</label>
+          <input type="text" id="qfD" required>
+          <label class="adm-label" for="qfAnswer">Correct answer</label>
+          <select id="qfAnswer" class="adm-select">
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+          <label class="adm-label" for="qfRationale">Rationale (shown after they answer)</label>
+          <textarea id="qfRationale"></textarea>
+          <div class="adm-actions">
+            <button type="submit" class="mini-btn primary" id="qfSave">Save question</button>
+            <button type="button" class="mini-btn" id="qfCancel">Cancel</button>
+          </div>
+        </form>
+        <p class="adm-count" id="qCount"></p>
+        <div id="qList"><div class="loading">Loading questions...</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
 <!-- ===================== RESULTS VIEW (admin only) ===================== -->
 <div id="resultsView" class="view">
   <header>
@@ -466,7 +636,7 @@
   // withSuccessHandler/withFailureHandler/<fnName>(...) chain so none of the
   // call sites below needed to change.
   const API_BASE = 'https://script.google.com/macros/s/AKfycbyEwhM7UM-dZVi4P_UtLGPBohGTxoSU-S5sIXoxVIlaTTMWqcprN4hJK6dJ-ejwPhG2/exec';
-  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest'];
+  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic'];
 
   function makeApiRunner_() {
     let successFn = null;
@@ -524,9 +694,10 @@
   const categoryView = document.getElementById('categoryView');
   const quizView = document.getElementById('quizView');
   const resultsView = document.getElementById('resultsView');
+  const adminView = document.getElementById('adminView');
 
   function showView(view) {
-    [loginView, forgotView, dashboardView, categoryView, quizView, resultsView].forEach(v => v.classList.remove('active'));
+    [loginView, forgotView, dashboardView, categoryView, quizView, resultsView, adminView].forEach(v => v.classList.remove('active'));
     view.classList.add('active');
   }
 
@@ -614,9 +785,13 @@
         student = {
           id: res.id, name: res.name, isAdmin: !!res.isAdmin,
           trialDaysLeft: (typeof res.trialDaysLeft === 'number') ? res.trialDaysLeft : null,
-          trialExpired: !!res.trialExpired
+          trialExpired: !!res.trialExpired,
+          adminToken: res.adminToken || null
         };
         enterDashboard(summaryPromise);
+      } else if (res && res.suspended) {
+        loginError.textContent = 'Your account has been suspended. Please contact your Passyoulike Admin.';
+        loginError.classList.add('show');
       } else if (res && res.pending) {
         loginError.textContent = 'Your account is still pending approval. Please check back once it has been verified.';
         loginError.classList.add('show');
@@ -828,6 +1003,16 @@
             '<button class="start">View Results</button>';
           adminCard.querySelector('.start').addEventListener('click', enterResults);
           adminSlot.appendChild(adminCard);
+          const panelCard = document.createElement('div');
+          panelCard.className = 'test-card admin-card';
+          panelCard.style.marginBottom = '24px';
+          panelCard.innerHTML =
+            '<h2>Admin Panel</h2>' +
+            '<p class="meta">Manage members (approve, extend trials, reset passwords) and quiz questions.</p>' +
+            '<button class="start">Open Admin Panel</button>';
+          panelCard.querySelector('.start').addEventListener('click', enterAdmin);
+          adminSlot.insertBefore(panelCard, adminSlot.firstChild);
+
 
           const maintenanceCard = document.createElement('div');
           maintenanceCard.className = 'test-card admin-card';
@@ -852,7 +1037,7 @@
           maintBtn.addEventListener('click', () => {
             maintBtn.disabled = true;
             maintBtn.textContent = 'Updating...';
-            callServer_('setMaintenanceMode', student.id, !maintenanceEnabled).then((res) => {
+            callServer_('setMaintenanceMode', student.adminToken, !maintenanceEnabled).then((res) => {
               maintenanceEnabled = !!(res && res.enabled);
               renderMaintenanceBtn();
             }).catch(() => {
@@ -889,6 +1074,7 @@
   }
 
   document.getElementById('logoutBtn').addEventListener('click', () => {
+    if (student && student.adminToken) callServer_('adminLogout', student.adminToken).catch(() => {});
     student = null;
     document.getElementById('studentId').value = '';
     document.getElementById('password').value = '';
@@ -1154,6 +1340,435 @@
     renderQuestion();
   }
 
+  // ---------- Admin panel (members + questions) ----------
+  // Every call below carries student.adminToken; the server rejects anything
+  // without a live admin session. All user-supplied text goes through esc_()
+  // before it's put into HTML, since member names come from public sign-ups.
+  function esc_(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  const $a = (id) => document.getElementById(id);
+  const adminMsgEl = $a('adminMsg');
+  let adminMsgTimer = null;
+
+  function adminMsg_(text, kind) {
+    adminMsgEl.textContent = text;
+    adminMsgEl.className = 'adm-msg show ' + (kind === 'ok' ? 'ok' : 'err');
+    clearTimeout(adminMsgTimer);
+    if (kind === 'ok') adminMsgTimer = setTimeout(() => adminMsgEl.classList.remove('show'), 3500);
+    adminMsgEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function adminErr_(err) {
+    const raw = (err && err.message) ? err.message : 'Something went wrong. Please try again.';
+    adminMsg_(raw.replace(/^(Error|Exception):\s*/, ''), 'err');
+  }
+
+  function adminCall_(fnName) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    return callServer_.apply(null, [fnName, student.adminToken].concat(args));
+  }
+
+  // Two-step delete: first tap arms the button, a second tap within 4s
+  // confirms. (Avoids window.confirm, which sandboxed iframes can block.)
+  function armedDelete_(btn, label, action) {
+    let timer = null;
+    btn.addEventListener('click', () => {
+      if (btn.classList.contains('armed')) {
+        clearTimeout(timer);
+        btn.disabled = true;
+        action();
+        return;
+      }
+      btn.classList.add('armed');
+      btn.textContent = 'Tap again to confirm';
+      timer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 4000);
+    });
+  }
+
+  const adminTabs = {
+    members: { tab: $a('adminTabMembers'), panel: $a('adminMembersPanel') },
+    questions: { tab: $a('adminTabQuestions'), panel: $a('adminQuestionsPanel') }
+  };
+  let adminTopics = null;
+
+  function switchAdminTab_(name) {
+    Object.keys(adminTabs).forEach((key) => {
+      adminTabs[key].tab.classList.toggle('active', key === name);
+      adminTabs[key].panel.classList.toggle('active', key === name);
+    });
+    adminMsgEl.classList.remove('show');
+    if (name === 'questions' && adminTopics === null) loadTopics_();
+  }
+  adminTabs.members.tab.addEventListener('click', () => switchAdminTab_('members'));
+  adminTabs.questions.tab.addEventListener('click', () => switchAdminTab_('questions'));
+
+  function enterAdmin() {
+    showView(adminView);
+    adminTopics = null;
+    closeTopic_(true);
+    switchAdminTab_('members');
+    loadMembers_();
+  }
+  $a('adminBackBtn').addEventListener('click', () => enterDashboard());
+
+  // ----- Members -----
+  let adminMembers = [];
+  let openMemberEmail = null;
+  const memSearch = $a('memSearch');
+  const memFilter = $a('memFilter');
+
+  function loadMembers_() {
+    $a('memList').innerHTML = '<div class="loading">Loading members...</div>';
+    adminCall_('adminListMembers').then((list) => {
+      adminMembers = list;
+      renderMembers_();
+    }).catch((err) => {
+      $a('memList').innerHTML = '';
+      adminErr_(err);
+    });
+  }
+
+  function memberTrialText_(m) {
+    if (m.trialDaysLeft === null || m.trialDaysLeft === undefined) return 'No trial limit';
+    if (m.trialExpired) return 'Trial expired ' + m.trialEnds;
+    return m.trialDaysLeft + ' day' + (m.trialDaysLeft === 1 ? '' : 's') + ' left · ends ' + m.trialEnds;
+  }
+
+  function statusPill_(s) {
+    return s === 'Approved' ? 'ok' : (s === 'Pending' ? 'warn' : 'bad');
+  }
+
+  function renderMembers_() {
+    const term = memSearch.value.trim().toLowerCase();
+    const f = memFilter.value;
+    const shown = adminMembers.filter((m) => {
+      if (term && (m.name + ' ' + m.email).toLowerCase().indexOf(term) === -1) return false;
+      if (f === 'Approved' || f === 'Pending' || f === 'Suspended') return m.status === f;
+      if (f === 'expiring') return m.trialDaysLeft !== null && !m.trialExpired && m.trialDaysLeft <= 14;
+      if (f === 'expired') return !!m.trialExpired;
+      return true;
+    });
+    $a('memCount').textContent = shown.length + ' of ' + adminMembers.length + ' members';
+    const list = $a('memList');
+    list.innerHTML = '';
+    if (!shown.length) {
+      list.innerHTML = '<p style="text-align:center;color:#6b7a76;">No members match.</p>';
+      return;
+    }
+    shown.forEach((m) => list.appendChild(memberCard_(m)));
+  }
+  memSearch.addEventListener('input', renderMembers_);
+  memFilter.addEventListener('change', renderMembers_);
+
+  function memberCard_(m) {
+    const card = document.createElement('div');
+    card.className = 'adm-item';
+    const isOpen = openMemberEmail === m.email;
+    card.innerHTML =
+      '<div class="adm-row">' +
+        '<div style="min-width:0;">' +
+          '<div class="adm-name">' + esc_(m.name || '(no name)') + (m.isAdmin ? ' <span class="pill gray">Admin</span>' : '') + '</div>' +
+          '<div class="adm-sub">' + esc_(m.email) + '</div>' +
+          '<div class="adm-sub">' + esc_(memberTrialText_(m)) + '</div>' +
+        '</div>' +
+        '<div style="text-align:right;">' +
+          '<span class="pill ' + statusPill_(m.status) + '">' + esc_(m.status) + '</span>' +
+          '<div style="margin-top:8px;"><button type="button" class="mini-btn" data-act="toggle">' + (isOpen ? 'Close' : 'Manage') + '</button></div>' +
+        '</div>' +
+      '</div>';
+    card.querySelector('[data-act="toggle"]').addEventListener('click', () => {
+      openMemberEmail = isOpen ? null : m.email;
+      renderMembers_();
+    });
+    if (isOpen) card.appendChild(memberEditor_(m));
+    return card;
+  }
+
+  function memberEditor_(m) {
+    const ed = document.createElement('div');
+    ed.className = 'adm-editor';
+    const statusOpts = ['Approved', 'Pending', 'Suspended'].map((s) =>
+      '<option' + (s === m.status ? ' selected' : '') + '>' + s + '</option>').join('');
+    ed.innerHTML =
+      '<label class="adm-label">Name</label>' +
+      '<input type="text" data-f="name" value="' + esc_(m.name) + '">' +
+      '<label class="adm-label">Status</label>' +
+      '<select class="adm-select" data-f="status"' + (m.isAdmin ? ' disabled' : '') + '>' + statusOpts + '</select>' +
+      '<label class="adm-label">Trial ends</label>' +
+      '<input type="date" class="adm-input" data-f="trialEnds" value="' + esc_(m.trialEnds) + '">' +
+      '<div class="adm-actions">' +
+        '<button type="button" class="mini-btn" data-ext="1">+1 month</button>' +
+        '<button type="button" class="mini-btn" data-ext="5">+5 months</button>' +
+        '<button type="button" class="mini-btn" data-act="notrial">Remove trial limit</button>' +
+      '</div>' +
+      '<label class="adm-label">New password (leave blank to keep the current one)</label>' +
+      '<input type="text" data-f="password" placeholder="At least 6 characters" autocomplete="off">' +
+      '<div class="adm-actions">' +
+        '<button type="button" class="mini-btn primary" data-act="save">Save changes</button>' +
+        (m.isAdmin ? '' : '<button type="button" class="mini-btn danger" data-act="delete">Delete member</button>') +
+      '</div>';
+
+    const val = (f) => ed.querySelector('[data-f="' + f + '"]').value;
+    const doSave = (updates, btn, okText) => {
+      btn.disabled = true;
+      adminCall_('adminSaveMember', m.email, updates).then((updated) => {
+        const i = adminMembers.findIndex((x) => x.email === m.email);
+        if (i !== -1) adminMembers[i] = updated;
+        adminMsg_(okText, 'ok');
+        renderMembers_();
+      }).catch((err) => { btn.disabled = false; adminErr_(err); });
+    };
+
+    ed.querySelector('[data-act="save"]').addEventListener('click', (e) => {
+      const updates = {};
+      if (val('name').trim() !== m.name) updates.name = val('name');
+      if (!m.isAdmin && val('status') !== m.status) updates.status = val('status');
+      if (val('trialEnds') !== m.trialEnds) updates.trialEnds = val('trialEnds');
+      if (val('password').trim()) updates.password = val('password');
+      if (!Object.keys(updates).length) { adminMsg_('Nothing to save.', 'ok'); return; }
+      doSave(updates, e.currentTarget, 'Saved.');
+    });
+    ed.querySelectorAll('[data-ext]').forEach((b) => {
+      b.addEventListener('click', () => doSave({ extendMonths: Number(b.getAttribute('data-ext')) }, b, 'Trial extended.'));
+    });
+    ed.querySelector('[data-act="notrial"]').addEventListener('click', (e) => {
+      doSave({ trialEnds: '' }, e.currentTarget, 'Trial limit removed.');
+    });
+    const del = ed.querySelector('[data-act="delete"]');
+    if (del) {
+      armedDelete_(del, 'Delete member', () => {
+        adminCall_('adminDeleteMember', m.email).then(() => {
+          adminMembers = adminMembers.filter((x) => x.email !== m.email);
+          openMemberEmail = null;
+          adminMsg_('Member deleted.', 'ok');
+          renderMembers_();
+        }).catch((err) => { del.disabled = false; adminErr_(err); });
+      });
+    }
+    return ed;
+  }
+
+  const memAddForm = $a('memAddForm');
+  $a('memAddToggle').addEventListener('click', () => {
+    memAddForm.style.display = memAddForm.style.display === 'none' ? '' : 'none';
+  });
+  $a('memAddCancel').addEventListener('click', () => { memAddForm.reset(); memAddForm.style.display = 'none'; });
+  memAddForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = $a('memAddSubmit');
+    btn.disabled = true;
+    adminCall_('adminAddMember', {
+      name: $a('memNewName').value,
+      email: $a('memNewEmail').value,
+      password: $a('memNewPassword').value,
+      status: $a('memNewStatus').value,
+      trialMonths: Number($a('memNewTrial').value)
+    }).then((m) => {
+      btn.disabled = false;
+      adminMembers.push(m);
+      memAddForm.reset();
+      memAddForm.style.display = 'none';
+      adminMsg_('Member added.', 'ok');
+      renderMembers_();
+    }).catch((err) => { btn.disabled = false; adminErr_(err); });
+  });
+
+  // ----- Questions -----
+  let currentTopic = null;     // { sheet, topic, category }
+  let adminQuestions = [];
+  let editingRow = null;       // sheet row being edited, or null when adding
+  const qTopicSearch = $a('qTopicSearch');
+  const qSearch = $a('qSearch');
+  const qForm = $a('qForm');
+
+  function loadTopics_() {
+    $a('qTopicList').innerHTML = '<div class="loading">Loading topics...</div>';
+    adminCall_('adminListTopics').then((topics) => {
+      adminTopics = topics;
+      renderTopics_();
+    }).catch((err) => {
+      $a('qTopicList').innerHTML = '';
+      adminErr_(err);
+    });
+  }
+
+  function renderTopics_() {
+    const term = qTopicSearch.value.trim().toLowerCase();
+    const el = $a('qTopicList');
+    el.innerHTML = '';
+    let any = false;
+    ['MCN - Maternal & Child', 'Medical Surgical Nursing'].forEach((cat) => {
+      const rows = (adminTopics || [])
+        .filter((t) => t.category === cat && (!term || t.topic.toLowerCase().indexOf(term) !== -1))
+        .sort((a, b) => a.topic.localeCompare(b.topic));
+      if (!rows.length) return;
+      any = true;
+      const h = document.createElement('div');
+      h.className = 'adm-cat';
+      h.textContent = cat + ' (' + rows.length + ')';
+      el.appendChild(h);
+      rows.forEach((t) => {
+        const card = document.createElement('div');
+        card.className = 'adm-item topic-row';
+        card.innerHTML =
+          '<div style="min-width:0;">' +
+            '<div class="adm-name">' + esc_(t.topic) + '</div>' +
+            '<div class="adm-sub">' + t.questionCount + ' question' + (t.questionCount === 1 ? '' : 's') +
+              (t.questionCount === 0 ? ' · <span class="pill warn">Empty</span>' : '') +
+              (t.editable ? '' : ' · <span class="pill bad">Missing headers</span>') + '</div>' +
+          '</div><div style="font-size:20px;color:var(--muted);">&rsaquo;</div>';
+        card.addEventListener('click', () => {
+          if (!t.editable) {
+            adminMsg_('This tab has no "Question" / "Correct Answer" header row, so it can\'t be edited here.', 'err');
+            return;
+          }
+          openTopic_(t);
+        });
+        el.appendChild(card);
+      });
+    });
+    if (!any) el.innerHTML = '<p style="text-align:center;color:#6b7a76;">No topics match.</p>';
+  }
+  qTopicSearch.addEventListener('input', renderTopics_);
+
+  const qNewTopicForm = $a('qNewTopicForm');
+  $a('qNewTopicToggle').addEventListener('click', () => {
+    qNewTopicForm.style.display = qNewTopicForm.style.display === 'none' ? '' : 'none';
+  });
+  $a('qNewTopicCancel').addEventListener('click', () => { qNewTopicForm.reset(); qNewTopicForm.style.display = 'none'; });
+  qNewTopicForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = $a('qNewTopicSubmit');
+    btn.disabled = true;
+    adminCall_('adminCreateTopic', $a('qNewTopicCategory').value, $a('qNewTopicName').value).then((res) => {
+      btn.disabled = false;
+      qNewTopicForm.reset();
+      qNewTopicForm.style.display = 'none';
+      adminMsg_('Topic "' + res.sheet + '" created. Open it to add questions.', 'ok');
+      loadTopics_();
+    }).catch((err) => { btn.disabled = false; adminErr_(err); });
+  });
+
+  function openTopic_(t) {
+    currentTopic = t;
+    $a('qTopicView').style.display = 'none';
+    $a('qEditorView').style.display = '';
+    $a('qTopicTitle').textContent = t.topic;
+    qSearch.value = '';
+    closeQForm_();
+    loadQuestions_();
+  }
+
+  function closeTopic_(silent) {
+    currentTopic = null;
+    $a('qEditorView').style.display = 'none';
+    $a('qTopicView').style.display = '';
+    closeQForm_();
+    if (!silent && adminTopics !== null) loadTopics_(); // refresh the question counts
+  }
+  $a('qBackBtn').addEventListener('click', () => closeTopic_(false));
+
+  function loadQuestions_() {
+    $a('qList').innerHTML = '<div class="loading">Loading questions...</div>';
+    adminCall_('adminGetQuestions', currentTopic.sheet).then((qs) => {
+      qs.forEach((q, i) => { q.n = i + 1; });
+      adminQuestions = qs;
+      renderQuestions_();
+    }).catch((err) => {
+      $a('qList').innerHTML = '';
+      adminErr_(err);
+    });
+  }
+
+  function renderQuestions_() {
+    const term = qSearch.value.trim().toLowerCase();
+    const shown = adminQuestions.filter((q) =>
+      !term || (q.question + ' ' + q.A + ' ' + q.B + ' ' + q.C + ' ' + q.D).toLowerCase().indexOf(term) !== -1);
+    $a('qCount').textContent = shown.length + ' of ' + adminQuestions.length + ' questions';
+    const list = $a('qList');
+    list.innerHTML = '';
+    if (!shown.length) {
+      list.innerHTML = '<p style="text-align:center;color:#6b7a76;">' +
+        (adminQuestions.length ? 'No questions match.' : 'No questions yet. Tap "+ Add question".') + '</p>';
+      return;
+    }
+    shown.forEach((q) => {
+      const card = document.createElement('div');
+      card.className = 'adm-item';
+      card.innerHTML =
+        '<div class="adm-row">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div class="adm-sub">Q' + q.n + ' · sheet row ' + q.row +
+              (q.valid ? '' : ' · <span class="pill bad">needs fix</span>') + '</div>' +
+            '<div class="adm-qtext">' + esc_(q.question || '(blank question)') + '</div>' +
+          '</div>' +
+          '<span class="pill ok" title="Correct answer">' + esc_(q.answer || '?') + '</span>' +
+        '</div>' +
+        '<div class="adm-actions">' +
+          '<button type="button" class="mini-btn" data-act="edit">Edit</button>' +
+          '<button type="button" class="mini-btn danger" data-act="delete">Delete</button>' +
+        '</div>';
+      card.querySelector('[data-act="edit"]').addEventListener('click', () => openQForm_(q));
+      const del = card.querySelector('[data-act="delete"]');
+      armedDelete_(del, 'Delete', () => {
+        adminCall_('adminDeleteQuestion', currentTopic.sheet, q.row, q.question).then(() => {
+          adminMsg_('Question deleted.', 'ok');
+          loadQuestions_();
+        }).catch((err) => { adminErr_(err); loadQuestions_(); });
+      });
+      list.appendChild(card);
+    });
+  }
+  qSearch.addEventListener('input', renderQuestions_);
+
+  function openQForm_(q) {
+    editingRow = q ? q.row : null;
+    $a('qfQuestion').value = q ? q.question : '';
+    $a('qfA').value = q ? q.A : '';
+    $a('qfB').value = q ? q.B : '';
+    $a('qfC').value = q ? q.C : '';
+    $a('qfD').value = q ? q.D : '';
+    $a('qfAnswer').value = (q && q.answer) ? q.answer : 'A';
+    $a('qfRationale').value = q ? q.rationale : '';
+    $a('qfSave').textContent = q ? 'Save changes' : 'Add question';
+    qForm.style.display = '';
+    qForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $a('qfQuestion').focus();
+  }
+
+  function closeQForm_() {
+    editingRow = null;
+    qForm.reset();
+    qForm.style.display = 'none';
+  }
+  $a('qAddBtn').addEventListener('click', () => openQForm_(null));
+  $a('qfCancel').addEventListener('click', closeQForm_);
+
+  qForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = $a('qfSave');
+    btn.disabled = true;
+    adminCall_('adminSaveQuestion', currentTopic.sheet, editingRow, {
+      question: $a('qfQuestion').value,
+      A: $a('qfA').value,
+      B: $a('qfB').value,
+      C: $a('qfC').value,
+      D: $a('qfD').value,
+      answer: $a('qfAnswer').value,
+      rationale: $a('qfRationale').value
+    }).then(() => {
+      btn.disabled = false;
+      const wasEdit = editingRow !== null;
+      closeQForm_();
+      adminMsg_(wasEdit ? 'Question saved.' : 'Question added.', 'ok');
+      loadQuestions_();
+    }).catch((err) => { btn.disabled = false; adminErr_(err); });
+  });
+
   // ---------- Results (admin) ----------
   function enterResults() {
     document.getElementById('resultsSubtitle').textContent = '';
@@ -1165,7 +1780,7 @@
       .withFailureHandler((err) => {
         document.getElementById('resultsContainer').innerHTML = '<p style="text-align:center;color:#b3261e;">Could not load results.</p>';
       })
-      .getResultsSummary(student.id);
+      .getResultsSummary(student.adminToken);
   }
 
   function renderResults(data) {
@@ -1227,8 +1842,8 @@
         const dateStr = r.lastDate ? new Date(r.lastDate).toLocaleString() : '';
         tr.innerHTML =
           '<td class="rank-cell">' + (i + 1) + '</td>' +
-          '<td>' + r.studentName + '</td>' +
-          '<td>' + r.studentId + '</td>' +
+          '<td>' + esc_(r.studentName) + '</td>' +
+          '<td>' + esc_(r.studentId) + '</td>' +
           '<td>' + r.bestScore + ' / ' + r.bestTotal + '</td>' +
           '<td class="pct-cell">' + r.bestPct + '%</td>' +
           '<td>' + r.attempts + '</td>' +
