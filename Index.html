@@ -387,6 +387,47 @@
   .tstat.resume { background: #fff3d6; color: #8a5a00; }
   .tstat.go { color: var(--muted); font-size: 20px; font-weight: 400; padding: 0 4px; }
   .sec-loading { font-size: 13px; color: var(--muted); padding: 10px 0; }
+
+  /* ---------- Quiz screen (nurse.plus-style) ---------- */
+  #quizView { background: #f1f3f8; min-height: 100vh; }
+  .qtop { padding: 14px 16px 6px; }
+  .qtop-row { display: flex; align-items: center; gap: 12px; }
+  .qback {
+    flex: 0 0 auto; background: #fff; color: var(--text); border: 0; border-radius: 10px;
+    padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .qcount { flex: 0 0 auto; font-size: 15px; color: var(--muted); font-weight: 600; }
+  .qcount b { color: var(--text); font-size: 18px; }
+  .qbar { flex: 1 1 auto; height: 6px; background: #dfe3ee; border-radius: 99px; overflow: hidden; }
+  .qbar-fill { height: 100%; width: 0; background: #1f6feb; border-radius: 99px; transition: width .3s ease; }
+  .qtitle { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 10px 2px 0; }
+  #quizView main { margin-top: 12px; padding: 0 16px calc(28px + env(safe-area-inset-bottom)); }
+  #quizView .q-card { border-radius: 20px; padding: 24px 20px 14px; box-shadow: 0 2px 10px rgba(20,30,60,0.06); }
+  #quizView .q-text { font-size: 21px; font-weight: 700; line-height: 1.35; margin: 0 0 20px; color: #111827; }
+  #quizView .choice {
+    display: flex; align-items: center; gap: 14px; padding: 13px 8px; margin: 0;
+    background: transparent; border: 2px solid transparent; border-radius: 12px;
+    font-size: 16px; line-height: 1.35; color: #111827; cursor: pointer;
+  }
+  #quizView .choice:hover { background: #f4f6fb; }
+  .choice .radio {
+    flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #c3c8d6;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #8a90a2; background: #fff;
+  }
+  #quizView .choice.correct { background: #e8f5ec; border-color: #8fcba3; }
+  #quizView .choice.correct .radio { background: #1b7a3d; border-color: #1b7a3d; color: #fff; font-size: 15px; }
+  #quizView .choice.incorrect { background: #fdecea; border-color: #f0b4af; }
+  #quizView .choice.incorrect .radio { background: #b3261e; border-color: #b3261e; color: #fff; font-size: 15px; }
+  #quizView .rationale { margin: 14px 0 8px; border-radius: 12px; font-size: 14.5px; line-height: 1.55; }
+  #quizView .submit-bar { margin-top: 6px; padding: 0; background: transparent; text-align: center; }
+  #quizView .submit-bar .start {
+    width: 100%; background: #1f6feb; color: #fff; border: 0; border-radius: 14px;
+    padding: 15px 20px !important; font-size: 16px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(31,111,235,0.25);
+  }
+  #quizView .submit-bar .start:hover { background: #1a5fcb; }
 </style>
 </head>
 <body>
@@ -555,11 +596,14 @@
 
 <!-- ===================== QUIZ VIEW ===================== -->
 <div id="quizView" class="view">
-  <header>
-    <div class="brand" id="testTitle">Passyoulike Test</div>
-    <div class="progress" id="progressLabel"></div>
-    <button class="pill-btn" id="backBtn">Back to Tests</button>
-  </header>
+  <div class="qtop">
+    <div class="qtop-row">
+      <button class="qback" id="backBtn" type="button">&lsaquo; All tests</button>
+      <div class="qcount" id="progressLabel"></div>
+      <div class="qbar"><div class="qbar-fill" id="progressFill"></div></div>
+    </div>
+    <div class="qtitle" id="testTitle">Passyoulike Test</div>
+  </div>
   <div id="trialBannerQuiz" style="max-width:var(--app-width);margin:0 auto;padding:0 20px;"></div>
   <main id="quizContainer">
     <div class="loading">Loading questions...</div>
@@ -1361,6 +1405,7 @@
     currentTitle = label;
     document.getElementById('testTitle').textContent = shortLabel || label;
     document.getElementById('progressLabel').textContent = '';
+    document.getElementById('progressFill').style.width = '0';
     document.getElementById('quizContainer').innerHTML = '<div class="loading">Loading questions...</div>';
     renderTrialBanner('trialBannerQuiz');
     showView(quizView);
@@ -1394,11 +1439,6 @@
       const card = document.createElement('div');
       card.className = 'q-card';
 
-      const num = document.createElement('div');
-      num.className = 'q-num';
-      num.textContent = 'Question ' + (currentIndex + 1) + ' of ' + questions.length;
-      card.appendChild(num);
-
       const text = document.createElement('p');
       text.className = 'q-text';
       text.textContent = q.question;
@@ -1411,14 +1451,15 @@
         const wrap = document.createElement('div');
         wrap.className = 'choice';
         wrap.dataset.letter = letter;
-        wrap.textContent = letter + '. ' + choiceText;
+        wrap.innerHTML = '<span class="radio">' + letter + '</span><span class="ctext"></span>';
+        wrap.querySelector('.ctext').textContent = choiceText;
         card.appendChild(wrap);
         choiceEls.push(wrap);
       });
 
       const rationale = document.createElement('div');
       rationale.className = 'rationale';
-      rationale.innerHTML = '<strong>Rationale:</strong> ' + q.rationale;
+      rationale.innerHTML = '<strong>Rationale:</strong> ' + esc_(q.rationale);
       card.appendChild(rationale);
 
       const navBar = document.createElement('div');
@@ -1440,8 +1481,10 @@
             ch.style.pointerEvents = 'none';
             if (ch.dataset.letter === q.answer) {
               ch.classList.add('correct');
+              ch.querySelector('.radio').textContent = '\u2713';
             } else if (ch.dataset.letter === letter) {
               ch.classList.add('incorrect');
+              ch.querySelector('.radio').textContent = '\u2715';
             }
           });
           rationale.classList.add('show');
@@ -1463,7 +1506,9 @@
 
       container.appendChild(card);
       container.appendChild(navBar);
-      progressEl.textContent = 'Question ' + (currentIndex + 1) + ' of ' + questions.length;
+      progressEl.innerHTML = '<b>' + (currentIndex + 1) + '</b>/' + questions.length;
+      document.getElementById('progressFill').style.width = Math.round(((currentIndex + 1) / questions.length) * 100) + '%';
+      window.scrollTo(0, 0);
     }
 
     function finishQuiz() {
@@ -1480,7 +1525,8 @@
         '<button class="submit retake-btn">Retake Test</button>';
       container.appendChild(banner);
       banner.querySelector('.retake-btn').addEventListener('click', () => enterQuiz(setKey, title, displayTitle));
-      progressEl.textContent = (passed ? 'Passed' : 'Failed') + ' — ' + pct + '%';
+      progressEl.textContent = (passed ? 'Passed' : 'Failed') + ' \u2014 ' + pct + '%';
+      document.getElementById('progressFill').style.width = '100%';
 
       google.script.run.saveResult({
         studentId: student.id,
