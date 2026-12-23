@@ -341,6 +341,15 @@
   .sec-title { font-size: 19px; font-weight: 800; color: var(--text); margin: 0; line-height: 1.25; }
   .sec-count { font-size: 12.5px; color: var(--muted); }
   .sec-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  /* Collapsed category: one row of 3 on a computer, two rows of 2 on a phone. */
+  .sec-list.collapsed .tcard:nth-child(n+5) { display: none; }
+  .sec-more {
+    display: block; margin: 16px auto 0; background: #fff; color: #1f6feb; border: 1px solid #c9d8f3; border-radius: 10px;
+    padding: 11px 22px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .sec-more:hover { background: #eef4ff; }
+  .sec-more:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
+  .sec-more[hidden], .sec-more.fits-phone { display: none; }
   .sec-loading { grid-column: 1 / -1; font-size: 13px; color: var(--muted); padding: 10px 0; }
   .tcard {
     display: flex; flex-direction: column; background: var(--card); border-radius: 12px; overflow: hidden;
@@ -467,6 +476,8 @@
     .sec-title { font-size: 23px; }
     .sec-count { font-size: 13.5px; }
     .sec-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+    .sec-list.collapsed .tcard:nth-child(n+4) { display: none; }
+    .sec-more.fits-phone:not([hidden]) { display: block; }
     .tpic { height: 150px; }
     .tpic svg { width: 72px; height: 72px; }
     .tbody { padding: 16px 18px 14px; }
@@ -1388,6 +1399,9 @@
     return wrong;
   }
 
+  // Categories opened with "View all"; remembered when returning from a test.
+  const expandedCategories = {};
+
   function enterDashboard(prefetchedSummaryPromise) {
     document.getElementById('welcomeMsg').textContent = 'Welcome, ' + student.name + '!';
     document.getElementById('whoami').textContent = 'ID: ' + student.id;
@@ -1469,6 +1483,7 @@
         grid.innerHTML = '';
         const sections = {};
         const counts = {};
+        const moreBtns = {};
         const tabs = document.createElement('div');
         tabs.className = 'cat-tabs';
         grid.appendChild(tabs);
@@ -1478,8 +1493,15 @@
           sec.innerHTML =
             '<div class="sec-head"><h2 class="sec-title">' + esc_(cat) + '</h2>' +
             '<span class="sec-count">' + byCategory[cat] + ' practice test' + (byCategory[cat] === 1 ? '' : 's') + '</span></div>' +
-            '<div class="sec-list"><div class="sec-loading">Loading tests...</div></div>';
+            '<div class="sec-list"><div class="sec-loading">Loading tests...</div></div>' +
+            '<button type="button" class="sec-more" hidden></button>';
           grid.appendChild(sec);
+          moreBtns[cat] = sec.querySelector('.sec-more');
+          moreBtns[cat].addEventListener('click', () => {
+            expandedCategories[cat] = !expandedCategories[cat];
+            paint_();
+            if (!expandedCategories[cat]) sec.scrollIntoView({ block: 'start' });
+          });
           sections[cat] = sec.querySelector('.sec-list');
           counts[cat] = sec.querySelector('.sec-count');
           const tab = document.createElement('button');
@@ -1523,6 +1545,14 @@
             const doneCount = sorted.filter(t => t.completed).length;
             const questionSum = sorted.reduce((n, t) => n + t.totalQuestions, 0);
             counts[cat].textContent = doneCount + ' of ' + sorted.length + ' completed · ' + questionSum + ' questions';
+            // A search shows every match, so nothing found stays hidden.
+            const expanded = !!expandedCategories[cat];
+            const more = moreBtns[cat];
+            box.classList.toggle('collapsed', !term && !expanded);
+            more.hidden = !!term || sorted.length <= 3;
+            more.classList.toggle('fits-phone', sorted.length === 4);
+            more.textContent = expanded ? 'Show less' : 'View all ' + sorted.length + ' tests';
+            more.setAttribute('aria-expanded', String(expanded));
             box.innerHTML = '';
             if (!shown.length) {
               box.innerHTML = '<div class="sec-loading">' + (term ? 'No tests match your search.' : 'No tests yet.') + '</div>';
