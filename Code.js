@@ -28,17 +28,18 @@ function getNotifyEmails_() {
 }
 
 // A tab named "Prefix - Topic" (e.g. "MCN - Sensory") is auto-split into a
-// category ("Prefix") and a short label ("Topic"). Only these two categories
+// category ("Prefix") and a short label ("Topic"). Only these categories
 // are ever shown — a sheet whose prefix isn't recognized here doesn't appear
 // on the dashboard at all (see resolveCategory_), rather than spawning its
 // own new category tile.
 const CATEGORY_PREFIX_MAP = {
   'MCN': 'MCN - Maternal & Child',
   'Basic': 'Medical Surgical Nursing',
-  'Med Surg': 'Medical Surgical Nursing'
+  'Med Surg': 'Medical Surgical Nursing',
+  'Pediatric': 'Pediatric'
 };
-// Display order for the two allowed categories.
-const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing'];
+// Display order for the allowed categories.
+const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric'];
 
 function splitSheetName_(name) {
   const idx = name.indexOf(' - ');
@@ -525,7 +526,7 @@ function adminAddMember(adminToken, fields) {
 
 // ---------- Admin: questions ----------
 const NEW_QUESTION_HEADERS_ = ['Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Correct Answer', 'Rationale'];
-const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg' };
+const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg', 'Pediatric': 'Pediatric' };
 
 function topicSheetNames_() {
   return getQuestionSheetNames_().filter(function (name) {
