@@ -384,6 +384,36 @@
   .tfoot span { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
   @media (prefers-reduced-motion: reduce) { .tcard { transition: none; } .tcard:hover { transform: none; } }
 
+  /* ---------- Review photos ---------- */
+  .tpic.has-photo::before, .tpic.has-photo::after { display: none; }
+  .tpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tadd {
+    position: absolute; z-index: 2; left: 8px; bottom: 8px; background: rgba(0,0,0,0.6); color: #fff; border: 0;
+    border-radius: 6px; padding: 5px 9px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .tadd:hover { background: rgba(0,0,0,0.8); }
+  .review { background: var(--card); border-radius: 20px; padding: 22px 18px; box-shadow: 0 2px 10px rgba(20,30,60,0.06); width: 100%; max-width: 820px; margin: 0 auto; }
+  .review h2 { margin: 0 0 4px; font-size: 21px; color: var(--text); }
+  .review > p { margin: 0 0 18px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .rphoto { margin: 0 0 18px; }
+  .rphoto button { display: block; width: 100%; padding: 0; border: 1px solid #e1e7ea; border-radius: 12px; overflow: hidden; background: #f4f6f8; cursor: zoom-in; }
+  .rphoto img { display: block; width: 100%; height: auto; }
+  .rphoto figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .rstart {
+    display: block; width: 100%; max-width: 360px; margin: 6px auto 0; background: #1f6feb; color: #fff; border: 0;
+    border-radius: 14px; padding: 15px 20px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(31,111,235,0.25);
+  }
+  .rstart:hover { background: #1a5fcb; }
+  .rstart:disabled { background: #a9b6c9; box-shadow: none; cursor: default; }
+  .zoomer { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.92); overflow: auto; cursor: zoom-out; }
+  .zoomer img { display: block; margin: 0 auto; max-width: none; }
+  .zoomer button { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; background: #fff; color: #111; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }
+  .pitem img { display: block; width: 100%; height: 100px; object-fit: cover; border-radius: 8px; background: #eef2f1; }
+  .pitem .adm-actions { margin-top: 6px; gap: 6px; }
+  .pitem .mini-btn { padding: 5px 8px; font-size: 11.5px; }
+
   /* ---------- Quiz screen (nurse.plus-style) ---------- */
   #quizView { background: #f1f3f8; min-height: 100vh; }
   .qtop { padding: 14px 16px 6px; }
@@ -820,6 +850,17 @@
         <div class="adm-toolbar">
           <button type="button" class="mini-btn" id="qBackBtn">&larr; Topics</button>
           <strong id="qTopicTitle" style="font-size:14px;"></strong>
+        </div>
+        <div class="adm-item">
+          <div class="adm-row" style="align-items:center;">
+            <div>
+              <div class="adm-name">Review photos</div>
+              <div class="adm-sub">Students see these before the test. The first photo is the card picture.</div>
+            </div>
+            <button type="button" class="mini-btn primary" id="pAddBtn">+ Add photos</button>
+          </div>
+          <input type="file" id="pFile" accept="image/*" multiple style="display:none;">
+          <div id="pList"></div>
         </div>
         <div class="adm-toolbar">
           <input type="text" id="qSearch" class="search-box" placeholder="Search questions...">
@@ -1487,6 +1528,7 @@
             shown.forEach((t) => {
               const name = t.shortLabel || t.label;
               const look = topicLook_(name);
+              const photo = testThumbs && testThumbs[t.key] && testThumbs[t.key].thumb ? testThumbs[t.key] : null;
               const saved = !t.completed ? getSavedProgress(t.key) : null;
               const inProgress = !!(saved && saved.index > 0);
               const passed = t.completed && t.bestPct >= PASS_THRESHOLD;
@@ -1509,12 +1551,17 @@
               card.tabIndex = 0;
               card.setAttribute('role', 'button');
               card.innerHTML =
-                '<div class="tpic c' + (sorted.indexOf(t) % 4) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + look.icon + '</svg>' + badge + '</div>' +
+                '<div class="tpic c' + (sorted.indexOf(t) % 4) + (photo ? ' has-photo' : '') + '">' +
+                  (photo ? '<img alt="" src="' + esc_(photo.thumb) + '">' : '<svg viewBox="0 0 24 24" aria-hidden="true">' + look.icon + '</svg>') + badge +
+                  (student.isAdmin ? '<button type="button" class="tadd">' + (photo ? 'Edit photos' : '+ Add photos') + '</button>' : '') + '</div>' +
                 '<div class="tbody"><div class="tname">' + esc_(name) + '</div><div class="tdesc">' + esc_(look.desc) + '</div></div>' +
                 '<div class="tfoot">' + foot + '</div>';
               const open = () => enterQuiz(t.key, t.label, t.shortLabel);
               card.addEventListener('click', open);
+              const addBtn = card.querySelector('.tadd');
+              if (addBtn) addBtn.addEventListener('click', (e) => { e.stopPropagation(); openPhotosFor_(t); });
               card.addEventListener('keydown', (e) => {
+                if (e.target !== card) return;
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
               });
               box.appendChild(card);
@@ -1536,6 +1583,9 @@
         }
         dashSearch.value = '';
         dashSearch.oninput = paint_;
+
+        // Card photos load on their own, so they never hold up the test list.
+        callServer_('getTestThumbs').then((thumbs) => { testThumbs = thumbs || {}; paint_(); }).catch(() => {});
 
         // Each category's tests load in parallel and appear as soon as they arrive.
         orderedCategories.forEach((cat) => {
@@ -1684,7 +1734,12 @@
   });
 
   // ---------- Quiz ----------
+  let testThumbs = null; // { tab name: { thumb, count } }, null until loaded
+  let quizOpenId = 0;    // so a slow reply for a test the student left is ignored
+
   function enterQuiz(setKey, label, shortLabel) {
+    const openId = ++quizOpenId;
+    const stale = () => openId !== quizOpenId || !quizView.classList.contains('active');
     currentSetKey = setKey;
     currentTitle = label;
     document.getElementById('testTitle').textContent = shortLabel || label;
@@ -1693,20 +1748,99 @@
     document.getElementById('quizContainer').innerHTML = '<div class="loading">Loading questions...</div>';
     renderTrialBanner('trialBannerQuiz');
     showView(quizView);
+    window.scrollTo(0, 0);
 
-    google.script.run
-      .withSuccessHandler((questions) => {
+    const questionsReady = callServer_('getQuestionSet', setKey, student.id);
+    const startQuiz = () => {
+      const container = document.getElementById('quizContainer');
+      container.innerHTML = '<div class="loading">Loading questions...</div>';
+      window.scrollTo(0, 0);
+      questionsReady.then((questions) => {
+        if (stale()) return;
         currentQuestions = questions;
         const saved = getSavedProgress(setKey);
         const validSaved = saved && saved.index > 0 && saved.index < questions.length;
         renderQuiz(questions, label, shortLabel, setKey, validSaved ? saved.index : 0, validSaved ? saved.score : 0);
-      })
-      .withFailureHandler((err) => {
+      }).catch((err) => {
+        if (stale()) return;
         const msg = (err && err.message) ? err.message : 'Could not load questions.';
-        document.getElementById('quizContainer').innerHTML =
-          '<p style="text-align:center;color:#b3261e;">' + msg + '</p>';
-      })
-      .getQuestionSet(setKey, student.id);
+        container.innerHTML = '<p style="text-align:center;color:#b3261e;">' + esc_(msg) + '</p>';
+      });
+    };
+    questionsReady.catch(() => {}); // reported by startQuiz()
+
+    // Tests without photos skip straight to the questions.
+    if (testThumbs && !testThumbs[setKey]) { startQuiz(); return; }
+    callServer_('getTestPhotos', setKey).then((photos) => {
+      if (stale()) return;
+      if (photos.length) renderReview_(photos, setKey, startQuiz, stale);
+      else startQuiz();
+    }).catch(() => { if (!stale()) renderReview_(null, setKey, startQuiz, stale); });
+  }
+
+  // The photos to study before the test. photos = null means they failed to load.
+  function renderReview_(photos, setKey, startQuiz, stale) {
+    const container = document.getElementById('quizContainer');
+    const saved = getSavedProgress(setKey);
+    const startText = saved && saved.index > 0 ? 'Resume test' : 'Start test';
+    const box = document.createElement('div');
+    box.className = 'review';
+    box.innerHTML = '<h2>Review before the test</h2><p>' + (photos
+      ? 'Study ' + (photos.length === 1 ? 'this photo' : 'these ' + photos.length + ' photos') + ' first. Tap a photo to enlarge it.'
+      : 'The review photos could not be loaded. Go back and open the test again to retry, or continue without them.') + '</p>';
+    const queue = [];
+    (photos || []).forEach((p, i) => {
+      const fig = document.createElement('figure');
+      fig.className = 'rphoto';
+      fig.innerHTML = '<button type="button"><img alt="Review photo ' + (i + 1) + '" src="' + esc_(p.thumb) + '"></button>' +
+        '<figcaption>Photo ' + (i + 1) + ' of ' + photos.length + '<span> · loading full size...</span></figcaption>';
+      const img = fig.querySelector('img');
+      fig.querySelector('button').addEventListener('click', () => zoomPhoto_(img));
+      queue.push({ id: p.id, img: img, note: fig.querySelector('figcaption span') });
+      box.appendChild(fig);
+    });
+    const start = document.createElement('button');
+    start.type = 'button';
+    start.className = 'rstart';
+    start.textContent = startText;
+    start.addEventListener('click', () => { queue.length = 0; startQuiz(); });
+    box.appendChild(start);
+    container.innerHTML = '';
+    container.appendChild(box);
+
+    // Full-size photos arrive two at a time, top to bottom; the small version
+    // shows until then.
+    const loadNext = () => {
+      const job = queue.shift();
+      if (!job || stale()) return;
+      callServer_('getTestPhoto', job.id)
+        .then((src) => { job.img.src = src; job.note.textContent = ''; })
+        .catch(() => { job.note.textContent = ' · full size could not be loaded'; })
+        .then(loadNext);
+    };
+    loadNext();
+    loadNext();
+  }
+
+  function zoomPhoto_(img) {
+    const back = document.activeElement;
+    const el = document.createElement('div');
+    el.className = 'zoomer';
+    el.innerHTML = '<img alt=""><button type="button">Close</button>';
+    const big = el.querySelector('img');
+    big.src = img.src;
+    big.alt = img.alt;
+    big.style.width = Math.max(img.naturalWidth, window.innerWidth) + 'px';
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      el.remove();
+      if (back && back.focus) back.focus();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey, true);
+    el.addEventListener('click', close);
+    document.body.appendChild(el);
+    el.querySelector('button').focus();
   }
 
   function renderQuiz(questions, title, displayTitle, setKey, startIndex, startScore) {
@@ -2176,6 +2310,7 @@
     $a('qTopicTitle').textContent = t.topic;
     qSearch.value = '';
     closeQForm_();
+    loadPhotos_();
     loadQuestions_();
   }
 
@@ -2284,6 +2419,116 @@
       loadQuestions_();
     }).catch((err) => { btn.disabled = false; adminErr_(err); });
   });
+
+  // ----- Review photos (admin) -----
+  // Photos are shrunk in the browser before upload: a phone photo is several
+  // MB, far more than the screen can show or the server will store.
+  function shrinkPhoto_(img, maxSide, maxChars) {
+    let side = maxSide;
+    for (let quality = 0.8; ; quality -= 0.1) {
+      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // see-through PNGs would otherwise turn black
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const out = canvas.toDataURL('image/jpeg', quality);
+      if (out.length <= maxChars) return out;
+      if (quality < 0.5) { quality = 0.9; side = Math.round(side * 0.75); }
+    }
+  }
+
+  function readPhoto_(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          resolve({ full: shrinkPhoto_(img, 1600, 900000), thumb: shrinkPhoto_(img, 480, 44000) });
+        } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('"' + file.name + '" could not be opened. Please use a JPG or PNG photo.'));
+      };
+      img.src = url;
+    });
+  }
+
+  function loadPhotos_() {
+    const sheet = currentTopic.sheet;
+    const list = $a('pList');
+    list.innerHTML = '<div class="sec-loading">Loading photos...</div>';
+    return callServer_('getTestPhotos', sheet).then((photos) => {
+      if (!currentTopic || currentTopic.sheet !== sheet) return;
+      list.innerHTML = '';
+      if (!photos.length) {
+        list.innerHTML = '<div class="sec-loading">No photos yet. Students go straight to the test.</div>';
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'pgrid';
+      photos.forEach((p, i) => {
+        const item = document.createElement('div');
+        item.className = 'pitem';
+        item.innerHTML = '<img alt="Photo ' + (i + 1) + '" src="' + esc_(p.thumb) + '"><div class="adm-actions">' +
+          (i === 0 ? '<span class="pill ok">Card picture</span>' : '<button type="button" class="mini-btn" data-act="cover">Use on card</button>') +
+          '<button type="button" class="mini-btn danger" data-act="delete">Delete</button></div>';
+        const cover = item.querySelector('[data-act="cover"]');
+        const change = (fn, msg) => adminCall_(fn, p.id)
+          .then(() => adminMsg_(msg, 'ok'), adminErr_)
+          .then(() => { if (currentTopic && currentTopic.sheet === sheet) loadPhotos_(); });
+        if (cover) cover.addEventListener('click', () => { cover.disabled = true; change('adminSetCoverPhoto', 'Card picture changed.'); });
+        armedDelete_(item.querySelector('[data-act="delete"]'), 'Delete', () => change('adminDeletePhoto', 'Photo deleted.'));
+        grid.appendChild(item);
+      });
+      list.appendChild(grid);
+    }).catch((err) => {
+      if (!currentTopic || currentTopic.sheet !== sheet) return;
+      list.innerHTML = '';
+      adminErr_(err);
+    });
+  }
+
+  $a('pAddBtn').addEventListener('click', () => $a('pFile').click());
+  $a('pFile').addEventListener('change', async () => {
+    const files = Array.from($a('pFile').files);
+    $a('pFile').value = '';
+    if (!files.length || !currentTopic) return;
+    const sheet = currentTopic.sheet;
+    const btn = $a('pAddBtn');
+    btn.disabled = true;
+    let added = 0;
+    let failure = null;
+    // One at a time, so the photos keep the order they were picked in.
+    for (let i = 0; i < files.length && !failure; i++) {
+      btn.textContent = 'Uploading ' + (i + 1) + ' of ' + files.length + '...';
+      try {
+        const photo = await readPhoto_(files[i]);
+        await adminCall_('adminAddPhoto', sheet, photo.full, photo.thumb);
+        added++;
+      } catch (err) { failure = err; }
+    }
+    btn.disabled = false;
+    btn.textContent = '+ Add photos';
+    if (failure) {
+      const why = String(failure.message || 'Upload failed.').replace(/^(Error|Exception):\s*/, '');
+      adminMsg_(why + (files.length > 1 ? ' ' + added + ' of ' + files.length + ' photos were added.' : ''), 'err');
+    } else {
+      adminMsg_(added === 1 ? 'Photo added.' : added + ' photos added.', 'ok');
+    }
+    if (currentTopic && currentTopic.sheet === sheet) loadPhotos_();
+  });
+
+  // Shortcut from a homepage card straight to that test's photos.
+  function openPhotosFor_(t) {
+    enterAdmin();
+    switchAdminTab_('questions');
+    openTopic_({ sheet: t.key, topic: t.shortLabel || t.label, category: t.category });
+    window.scrollTo(0, 0);
+  }
 
   // ---------- Results (admin) ----------
   function enterResults() {

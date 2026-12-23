@@ -172,6 +172,14 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+// Same API for requests too big for a web address (photo uploads): the body is
+// JSON text, { action, args }.
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse(e.postData.contents) || {}; } catch (err) { /* falls through to "Unknown action" */ }
+  return handleApiRequest_(body.action, JSON.stringify(body.args || []));
+}
+
 // Functions callable through the ?action= JSON API. Deliberately a fixed
 // allowlist rather than global-function lookup, so no other server function
 // becomes reachable just by naming it in a URL.
@@ -182,6 +190,9 @@ const API_FUNCTIONS_ = {
   getCategorySummary: getCategorySummary,
   getTestsForCategory: getTestsForCategory,
   getQuestionSet: getQuestionSet,
+  getTestThumbs: getTestThumbs,
+  getTestPhotos: getTestPhotos,
+  getTestPhoto: getTestPhoto,
   saveResult: saveResult,
   getResultsSummary: getResultsSummary,
   getMaintenanceStatus: getMaintenanceStatus,
@@ -200,7 +211,10 @@ const API_FUNCTIONS_ = {
   adminGetQuestions: adminGetQuestions,
   adminSaveQuestion: adminSaveQuestion,
   adminDeleteQuestion: adminDeleteQuestion,
-  adminCreateTopic: adminCreateTopic
+  adminCreateTopic: adminCreateTopic,
+  adminAddPhoto: adminAddPhoto,
+  adminDeletePhoto: adminDeletePhoto,
+  adminSetCoverPhoto: adminSetCoverPhoto
 };
 
 function handleApiRequest_(action, argsJson) {
@@ -704,6 +718,141 @@ function adminCreateTopic(adminToken, category, topic) {
     sheet.setFrozenRows(1);
     invalidateQuizCaches_();
     return { ok: true, sheet: name };
+  });
+}
+
+// ---------- Review photos ----------
+// Photos an admin attaches to a test: the first one is the test's card picture
+// and students look through all of them before the test starts. They live as
+// base64 text in their own spreadsheet ("Passyoulike Photos", created on the
+// first upload) so the quiz spreadsheet stays small, and so the app needs no
+// Google Drive permission. A cell holds 50,000 characters at most, so each
+// photo is split across several cells; every piece starts with "x" so Sheets
+// can never read one as a formula.
+// Columns: A ID, B Test (tab name), C Order, D Parts, E Thumbnail, F.. pieces.
+const PHOTO_SHEET_PROP_ = 'PHOTO_SPREADSHEET_ID';
+const PHOTO_PART_CHARS_ = 45000;
+const PHOTO_MAX_PARTS_ = 21; // columns F..Z
+const PHOTO_MAX_PER_TEST_ = 20;
+const PHOTO_DATA_RE_ = /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/;
+
+function photoSheet_(createIfMissing) {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(PHOTO_SHEET_PROP_);
+  if (id) return SpreadsheetApp.openById(id).getSheets()[0];
+  if (!createIfMissing) return null;
+  const ss = SpreadsheetApp.create('Passyoulike Photos');
+  const sheet = ss.getSheets()[0];
+  sheet.setName('Photos');
+  sheet.getRange(1, 1, 1, 6).setValues([['ID', 'Test', 'Order', 'Parts', 'Thumbnail', 'Photo data (do not edit)']]);
+  props.setProperty(PHOTO_SHEET_PROP_, ss.getId());
+  return sheet;
+}
+
+// Every photo's details without the (large) picture data, in display order.
+function photoIndex_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().map(function (r, i) {
+    return { row: i + 2, id: String(r[0]), test: String(r[1]), order: Number(r[2]), parts: Number(r[3]) };
+  }).filter(function (p) { return p.id; }).sort(function (a, b) { return a.order - b.order; });
+}
+
+// Fetches ID + thumbnail together and drops any row whose ID no longer
+// matches, in case a photo was deleted between the two reads.
+function photoThumbs_(sheet, photos) {
+  const out = {};
+  if (!photos.length) return out;
+  const res = Sheets.Spreadsheets.Values.batchGet(sheet.getParent().getId(), {
+    ranges: photos.map(function (p) { return "'" + sheet.getName().replace(/'/g, "''") + "'!A" + p.row + ':E' + p.row; })
+  });
+  (res.valueRanges || []).forEach(function (vr, i) {
+    const row = (vr.values || [])[0] || [];
+    if (String(row[0]) === photos[i].id) out[photos[i].id] = String(row[4] || '').slice(1);
+  });
+  return out;
+}
+
+// { "<tab name>": { thumb, count } } for every test that has photos.
+function getTestThumbs() {
+  const sheet = photoSheet_(false);
+  const byTest = {};
+  photoIndex_(sheet).forEach(function (p) {
+    if (byTest[p.test]) byTest[p.test].count++;
+    else byTest[p.test] = { first: p, count: 1 };
+  });
+  const tests = Object.keys(byTest);
+  const thumbs = photoThumbs_(sheet, tests.map(function (t) { return byTest[t].first; }));
+  const out = {};
+  tests.forEach(function (t) {
+    out[t] = { thumb: thumbs[byTest[t].first.id] || '', count: byTest[t].count };
+  });
+  return out;
+}
+
+function getTestPhotos(setKey) {
+  const sheet = photoSheet_(false);
+  const photos = photoIndex_(sheet).filter(function (p) { return p.test === String(setKey); });
+  const thumbs = photoThumbs_(sheet, photos);
+  return photos.map(function (p) { return { id: p.id, thumb: thumbs[p.id] || '' }; });
+}
+
+function getTestPhoto(id) {
+  const sheet = photoSheet_(false);
+  const p = photoIndex_(sheet).filter(function (x) { return x.id === String(id); })[0];
+  const row = p ? sheet.getRange(p.row, 1, 1, 5 + p.parts).getValues()[0] : null;
+  if (!row || String(row[0]) !== p.id) throw new Error('That photo is no longer available.');
+  return row.slice(5).map(function (part) { return String(part).slice(1); }).join('');
+}
+
+function adminAddPhoto(adminToken, sheetName, photo, thumb) {
+  requireAdmin_(adminToken);
+  const full = String(photo || '');
+  const small = String(thumb || '');
+  if (!PHOTO_DATA_RE_.test(full) || !PHOTO_DATA_RE_.test(small)) throw new Error('That file is not a usable photo.');
+  if (full.length > PHOTO_PART_CHARS_ * PHOTO_MAX_PARTS_ || small.length > PHOTO_PART_CHARS_) {
+    throw new Error('That photo is too large.');
+  }
+  return withLock_(function () {
+    requireTopicSheet_(sheetName);
+    const sheet = photoSheet_(true);
+    const mine = photoIndex_(sheet).filter(function (p) { return p.test === String(sheetName); });
+    if (mine.length >= PHOTO_MAX_PER_TEST_) throw new Error('A test can have up to ' + PHOTO_MAX_PER_TEST_ + ' photos.');
+    const parts = [];
+    for (let i = 0; i < full.length; i += PHOTO_PART_CHARS_) parts.push('x' + full.slice(i, i + PHOTO_PART_CHARS_));
+    const id = 'p' + Utilities.getUuid();
+    const order = mine.length ? mine[mine.length - 1].order + 1 : 1;
+    const row = sheet.getLastRow() + 1;
+    if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+    sheet.getRange(row, 1, 1, 5 + parts.length)
+      .setValues([[id, String(sheetName), order, parts.length, 'x' + small].concat(parts)]);
+    return { ok: true, id: id };
+  });
+}
+
+function requirePhoto_(sheet, id) {
+  const p = photoIndex_(sheet).filter(function (x) { return x.id === String(id); })[0];
+  if (!p) throw new Error('That photo no longer exists. Reload and try again.');
+  return p;
+}
+
+function adminDeletePhoto(adminToken, id) {
+  requireAdmin_(adminToken);
+  return withLock_(function () {
+    const sheet = photoSheet_(false);
+    sheet.deleteRow(requirePhoto_(sheet, id).row);
+    return { ok: true };
+  });
+}
+
+// Moves a photo to the front, which makes it the card picture.
+function adminSetCoverPhoto(adminToken, id) {
+  requireAdmin_(adminToken);
+  return withLock_(function () {
+    const sheet = photoSheet_(false);
+    const p = requirePhoto_(sheet, id);
+    const first = photoIndex_(sheet).filter(function (x) { return x.test === p.test; })[0];
+    if (first.id !== p.id) sheet.getRange(p.row, 3).setValue(first.order - 1);
+    return { ok: true };
   });
 }
 
