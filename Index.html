@@ -444,6 +444,7 @@
       <button type="button" class="auth-tab active" id="authTabLogin">Log In</button>
       <button type="button" class="auth-tab" id="authTabRegister">Register</button>
       <button type="button" class="auth-tab" id="authTabContact">Contact Us</button>
+      <button type="button" class="auth-tab" id="authTabAdmin">Admin</button>
     </div>
 
     <!-- ---- Log In panel ---- -->
@@ -490,6 +491,26 @@
           </div>
         </div>
         <button type="submit" class="submit" id="registerBtn">Register</button>
+      </form>
+    </div>
+
+    <!-- ---- Admin panel login ---- -->
+    <div id="adminLoginPanel" class="auth-panel">
+      <div class="error" id="adminLoginError"></div>
+
+      <form id="adminLoginForm" autocomplete="off">
+        <div class="field">
+          <label for="adminLoginId">Admin ID</label>
+          <input type="text" id="adminLoginId" placeholder="Enter your admin ID" required>
+        </div>
+        <div class="field">
+          <label for="adminLoginPassword">Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="adminLoginPassword" placeholder="Enter your password" required>
+            <button type="button" class="toggle-pw" id="toggleAdminPw">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="submit" id="adminLoginBtn">Open Admin Panel</button>
       </form>
     </div>
 
@@ -774,7 +795,8 @@
   const authTabs = {
     login: { tab: document.getElementById('authTabLogin'), panel: document.getElementById('loginPanel') },
     register: { tab: document.getElementById('authTabRegister'), panel: document.getElementById('registerPanel') },
-    contact: { tab: document.getElementById('authTabContact'), panel: document.getElementById('contactPanel') }
+    contact: { tab: document.getElementById('authTabContact'), panel: document.getElementById('contactPanel') },
+    admin: { tab: document.getElementById('authTabAdmin'), panel: document.getElementById('adminLoginPanel') }
   };
 
   function switchAuthTab(name) {
@@ -914,6 +936,60 @@
       loginBtn.textContent = 'Log In';
       loginError.textContent = 'Something went wrong. Please try again.';
       loginError.classList.add('show');
+    });
+  });
+
+  // ---------- Admin login (landing page tab) ----------
+  // Same server check as the normal login; the only difference is that it
+  // refuses non-admin accounts and opens the Admin Panel directly.
+  const adminLoginForm = document.getElementById('adminLoginForm');
+  const adminLoginError = document.getElementById('adminLoginError');
+  const adminLoginBtn = document.getElementById('adminLoginBtn');
+  const adminPwInput = document.getElementById('adminLoginPassword');
+
+  function showAdminLoginError_(msg) {
+    adminLoginError.textContent = msg;
+    adminLoginError.classList.add('show');
+  }
+
+  authTabs.admin.tab.addEventListener('click', () => {
+    adminLoginError.classList.remove('show');
+    adminLoginForm.reset();
+    switchAuthTab('admin');
+  });
+
+  document.getElementById('toggleAdminPw').addEventListener('click', () => {
+    const showing = adminPwInput.type === 'text';
+    adminPwInput.type = showing ? 'password' : 'text';
+    document.getElementById('toggleAdminPw').textContent = showing ? 'Show' : 'Hide';
+  });
+
+  adminLoginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    adminLoginError.classList.remove('show');
+    adminLoginBtn.disabled = true;
+    adminLoginBtn.textContent = 'Checking...';
+    const done = () => { adminLoginBtn.disabled = false; adminLoginBtn.textContent = 'Open Admin Panel'; };
+
+    callServer_('authenticate', document.getElementById('adminLoginId').value.trim(), adminPwInput.value.trim()).then((res) => {
+      done();
+      if (res && res.ok && res.isAdmin) {
+        student = {
+          id: res.id, name: res.name, isAdmin: true,
+          trialDaysLeft: null, trialExpired: false,
+          adminToken: res.adminToken || null
+        };
+        adminLoginForm.reset();
+        startPresence_();
+        enterAdmin();
+      } else if (res && res.ok) {
+        showAdminLoginError_('This account is not an administrator. Please use the Log In tab.');
+      } else {
+        showAdminLoginError_('Invalid Admin ID or Password.');
+      }
+    }).catch(() => {
+      done();
+      showAdminLoginError_('Something went wrong. Please try again.');
     });
   });
 
@@ -1275,6 +1351,7 @@
     student = null;
     document.getElementById('studentId').value = '';
     document.getElementById('password').value = '';
+    adminLoginForm.reset();
     switchAuthTab('login');
     showView(loginView);
   });
