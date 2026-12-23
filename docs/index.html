@@ -462,6 +462,41 @@
     .qstat.no b { color: var(--incorrect); }
     .qhint { font-size: 12.5px; color: var(--muted); margin: 14px 0 0; line-height: 1.5; }
   }
+
+  /* ---------- Sign-in page: split screen ---------- */
+  #loginView.active {
+    display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+    gap: 0; padding: 0; background: #fff; min-height: 100vh;
+  }
+  #loginView .login-hero { display: block; background: var(--primary); color: #fff; padding: 18px 22px; max-width: none; }
+  .login-brand { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 800; }
+  .login-brand svg { width: 46px; height: 42px; flex: 0 0 auto; }
+  .login-pitch { display: none; }
+  #loginView .card {
+    margin: 0 auto; width: 100%; max-width: 368px; background: transparent; box-shadow: none;
+    border-radius: 0; padding: 32px 24px;
+  }
+  #loginView .card h1 { text-align: left; font-size: 26px; font-weight: 700; margin: 0 0 4px; }
+  #loginView .auth-tabs { margin: 12px 0 20px; }
+  #loginView label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  #loginView .field { margin-bottom: 12px; }
+  #loginView input[type="text"], #loginView input[type="password"], #loginView textarea {
+    background: #fff; border: 1px solid #cfd4dc; border-radius: 4px; padding: 13px;
+  }
+  #loginView input:focus, #loginView textarea:focus { border-color: var(--primary); }
+  #loginView button.submit { border-radius: 4px; padding: 14px; font-size: 16px; }
+  @media (min-width: 900px) {
+    #loginView.active { flex-direction: row; }
+    #loginView .login-hero {
+      flex: 0 0 41.66%; display: flex; flex-direction: column; padding: 30px 40px;
+    }
+    .login-brand { font-size: 22px; }
+    .login-brand svg { width: 56px; height: 50px; }
+    .login-pitch { display: block; margin: auto 0; max-width: 440px; }
+    #loginView .card { flex: 0 0 auto; margin: auto; max-width: 368px; }
+  }
 </style>
 </head>
 <body>
@@ -470,6 +505,14 @@
 <!-- ===================== LOGIN / REGISTER / CONTACT US VIEW ===================== -->
 <div id="loginView" class="view active">
   <div class="login-hero">
+    <div class="login-brand">
+      <svg viewBox="0 0 56 50" aria-hidden="true">
+        <path fill="#fff" d="M28 49C14 39 3 30 3 17 3 8 9 2 17 2c5 0 9 3 11 7 2-4 6-7 11-7 8 0 14 6 14 15 0 13-11 22-25 32z"/>
+        <path fill="none" stroke="#0f5c4d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M2 27h15l4-9 7 19 6-24 4 14h16"/>
+      </svg>
+      <span>Passyoulike</span>
+    </div>
+    <div class="login-pitch">
     <h2>Nursing practice questions that build your clinical judgment</h2>
     <ul>
       <li>A rationale after every question</li>
@@ -477,11 +520,10 @@
       <li>Your place is saved, so you can resume any test</li>
       <li>5-month free trial for new members</li>
     </ul>
+    </div>
   </div>
   <div class="card">
-    <div class="badge">PYL</div>
-    <h1>Passyoulike</h1>
-    <p class="subtitle">Nursing Practice Questions</p>
+    <h1 id="authHeading">Sign in</h1>
 
     <div class="auth-tabs">
       <button type="button" class="auth-tab active" id="authTabLogin">Log In</button>
@@ -498,12 +540,12 @@
       <form id="loginForm" autocomplete="off">
         <div class="field">
           <label for="studentId">Email Address</label>
-          <input type="text" id="studentId" placeholder="you@example.com" required>
+          <input type="text" id="studentId" placeholder="Email" required>
         </div>
         <div class="field">
           <label for="password">Password</label>
           <div class="pw-wrap">
-            <input type="password" id="password" placeholder="Enter your password" required>
+            <input type="password" id="password" placeholder="Password" required>
             <button type="button" class="toggle-pw" id="togglePw">Show</button>
           </div>
           <p style="text-align:right;margin:6px 0 0;"><a href="#" id="showForgotLink" style="font-size:12px;color:var(--muted);">Forgot password?</a></p>
@@ -524,7 +566,7 @@
         </div>
         <div class="field">
           <label for="regEmail">Email Address</label>
-          <input type="text" id="regEmail" placeholder="you@example.com" required>
+          <input type="text" id="regEmail" placeholder="Email" required>
         </div>
         <div class="field">
           <label for="regPassword">Password</label>
@@ -544,12 +586,12 @@
       <form id="adminLoginForm" autocomplete="off">
         <div class="field">
           <label for="adminLoginId">Admin ID</label>
-          <input type="text" id="adminLoginId" placeholder="Enter your admin ID" required>
+          <input type="text" id="adminLoginId" placeholder="Admin ID" required>
         </div>
         <div class="field">
           <label for="adminLoginPassword">Password</label>
           <div class="pw-wrap">
-            <input type="password" id="adminLoginPassword" placeholder="Enter your password" required>
+            <input type="password" id="adminLoginPassword" placeholder="Password" required>
             <button type="button" class="toggle-pw" id="toggleAdminPw">Show</button>
           </div>
         </div>
@@ -565,11 +607,11 @@
       <form id="contactForm" autocomplete="off">
         <div class="field">
           <label for="contactEmail">Email Address</label>
-          <input type="text" id="contactEmail" placeholder="you@example.com" required>
+          <input type="text" id="contactEmail" placeholder="Email" required>
         </div>
         <div class="field">
           <label for="contactSubject">Subject</label>
-          <input type="text" id="contactSubject" placeholder="What's this about?" required>
+          <input type="text" id="contactSubject" placeholder="Subject" required>
         </div>
         <div class="field">
           <label for="contactMessage">Message</label>
@@ -890,7 +932,10 @@
     admin: { tab: document.getElementById('authTabAdmin'), panel: document.getElementById('adminLoginPanel') }
   };
 
+  const AUTH_HEADINGS = { login: 'Sign in', register: 'Create account', contact: 'Contact us', admin: 'Admin sign in' };
+
   function switchAuthTab(name) {
+    document.getElementById('authHeading').textContent = AUTH_HEADINGS[name];
     Object.keys(authTabs).forEach((key) => {
       const isActive = key === name;
       authTabs[key].tab.classList.toggle('active', isActive);
