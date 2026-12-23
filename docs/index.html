@@ -329,51 +329,47 @@
   .next-note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
   .dash-search { margin-bottom: 18px; }
   .path { position: relative; }
-  .sec { position: relative; padding-left: 38px; margin-bottom: 30px; }
-  .sec::before {
-    content: ''; position: absolute; left: 13px; top: 30px; bottom: -22px;
-    border-left: 2px dashed #c9bdf0;
+  .cat-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 22px; border-bottom: 1px solid #dde5e2; scrollbar-width: none; }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+  .cat-tab {
+    flex: 0 0 auto; background: transparent; border: 0; padding: 10px 12px; cursor: pointer;
+    font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); white-space: nowrap;
   }
-  .sec:last-child::before { display: none; }
-  .sec-num {
-    position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 8px;
-    background: #8b3fe0; color: #fff; font-weight: 700; font-size: 14px;
-    display: flex; align-items: center; justify-content: center;
+  .cat-tab:hover { color: #1f6feb; }
+  .sec { margin-bottom: 38px; scroll-margin-top: 16px; }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-bottom: 14px; }
+  .sec-title { font-size: 19px; font-weight: 800; color: var(--text); margin: 0; line-height: 1.25; }
+  .sec-count { font-size: 12.5px; color: var(--muted); }
+  .sec-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .sec-loading { grid-column: 1 / -1; font-size: 13px; color: var(--muted); padding: 10px 0; }
+  .tcard {
+    display: flex; flex-direction: column; background: var(--card); border-radius: 12px; overflow: hidden;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(20,30,60,0.08); transition: transform .15s ease, box-shadow .15s ease;
   }
-  .sec-title { font-size: 19px; font-weight: 800; color: var(--text); margin: 0 0 6px; line-height: 1.25; }
-  .sec-tag {
-    display: inline-block; background: #e3f4e8; color: #1b7a3d; font-size: 11px; font-weight: 700;
-    padding: 3px 9px; border-radius: 999px; margin-bottom: 8px;
+  .tcard:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(20,30,60,0.15); }
+  .tcard:focus-visible, .cat-tab:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
+  .tpic { position: relative; height: 92px; display: flex; align-items: center; justify-content: center; color: #fff; overflow: hidden; }
+  .tpic::before, .tpic::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255,255,255,0.12); }
+  .tpic::before { width: 150px; height: 150px; left: -45px; bottom: -80px; }
+  .tpic::after { width: 110px; height: 110px; right: -30px; top: -45px; }
+  .tpic svg { position: relative; z-index: 1; width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .tpic.c0 { background: linear-gradient(135deg, #0f5c4d, #2a9d8f); }
+  .tpic.c1 { background: linear-gradient(135deg, #3b5bdb, #74a0ff); }
+  .tpic.c2 { background: linear-gradient(135deg, #b5651d, #e9b872); }
+  .tpic.c3 { background: linear-gradient(135deg, #8b3fe0, #c39bf5); }
+  .tbadge {
+    position: absolute; z-index: 2; top: 8px; right: 8px; background: #1f6feb; color: #fff;
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px;
   }
-  .sec-desc { font-size: 13.5px; color: var(--muted); margin: 0 0 12px; line-height: 1.45; }
-  .trow {
-    display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer;
-    border-bottom: 1px solid #e7ecea;
-  }
-  .trow:last-child { border-bottom: 0; }
-  .trow:hover .tname { color: var(--primary); }
-  .tthumb {
-    position: relative; flex: 0 0 auto; width: 74px; height: 52px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center; color: #fff;
-    font-weight: 800; font-size: 20px;
-  }
-  .tthumb.c0 { background: linear-gradient(135deg, #0f5c4d, #2a9d8f); }
-  .tthumb.c1 { background: linear-gradient(135deg, #3b5bdb, #74a0ff); }
-  .tthumb.c2 { background: linear-gradient(135deg, #b5651d, #e9b872); }
-  .tthumb.c3 { background: linear-gradient(135deg, #8b3fe0, #c39bf5); }
-  .tnext {
-    background: #fff; color: #1f6feb; font-size: 12px; font-weight: 800;
-    border-radius: 999px; text-align: center; padding: 4px 14px;
-  }
-  .tbody { flex: 1 1 auto; min-width: 0; }
-  .tname { font-size: 14.5px; font-weight: 700; color: var(--text); line-height: 1.3; }
-  .tmeta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-  .tstat { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
-  .tstat.pass { background: #e3f4e8; color: #1b7a3d; }
-  .tstat.fail { background: #fde7e5; color: #b3261e; }
-  .tstat.resume { background: #fff3d6; color: #8a5a00; }
-  .tstat.go { color: var(--muted); font-size: 20px; font-weight: 400; padding: 0 4px; }
-  .sec-loading { font-size: 13px; color: var(--muted); padding: 10px 0; }
+  .tbadge.pass { background: #e3f4e8; color: #1b7a3d; }
+  .tbadge.fail { background: #fde7e5; color: #b3261e; }
+  .tbody { flex: 1 1 auto; padding: 12px 12px 10px; min-width: 0; }
+  .tname { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.3; overflow-wrap: break-word; }
+  .tdesc { display: none; font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 6px; }
+  .tfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 12px; padding: 10px 0 12px; border-top: 1px solid #e7ecea; }
+  .tfoot b { display: block; font-size: 13px; color: var(--text); line-height: 1.3; }
+  .tfoot span { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
+  @media (prefers-reduced-motion: reduce) { .tcard { transition: none; } .tcard:hover { transform: none; } }
 
   /* ---------- Quiz screen (nurse.plus-style) ---------- */
   #quizView { background: #f1f3f8; min-height: 100vh; }
@@ -437,10 +433,18 @@
     #adminSlot { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
     #adminSlot > * { margin: 0; }
     .next-wrap { max-width: 480px; margin-left: auto; margin-right: auto; }
-    .sec { padding-left: 52px; }
-    .sec-title { font-size: 24px; }
-    .tthumb { width: 104px; height: 68px; font-size: 24px; }
+    #dashboardView main { max-width: 1000px; }
+    .sec-title { font-size: 23px; }
+    .sec-count { font-size: 13.5px; }
+    .sec-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+    .tpic { height: 150px; }
+    .tpic svg { width: 72px; height: 72px; }
+    .tbody { padding: 16px 18px 14px; }
     .tname { font-size: 16px; }
+    .tdesc { display: block; }
+    .tfoot { margin: 0 18px; padding: 12px 0 16px; }
+    .tfoot b { font-size: 14px; }
+    .tfoot span { font-size: 12px; }
 
     .qtop { max-width: 1120px; margin: 0 auto; padding-top: 24px; }
     #quizView main {
@@ -1261,6 +1265,81 @@
     return (a.shortLabel || a.label).localeCompare(b.shortLabel || b.label, undefined, { numeric: true, sensitivity: 'base' });
   }
 
+  // ---------- Homepage test cards: picture + short description per topic ----------
+  // First matching rule wins, so specific topics sit above broad ones. A topic
+  // with no rule still gets a clipboard picture and a plain description.
+  const TOPIC_ICONS = {
+    heart: '<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/><path d="M3.5 12.5H8l1.5-3 3 6 1.5-3h6.5"/>',
+    lungs: '<path d="M12 3v8M12 11l-3 2.5M12 11l3 2.5"/><path d="M9 7.5C6 8 3 13 3 18c0 2.5 1.5 3 3 2.5l2-.8c.7-.3 1-.8 1-1.7z"/><path d="M15 7.5c3 .5 6 5.500 6 10.500 0 2.500-1.500 3-3 2.500l-2-.8c-.7-.3-1-.8-1-1.700z"/>',
+    blood: '<path d="M12 2.500S5 10 5 15a7 7 0 0 0 14 0c0-5-7-12.500-7-12.500z"/><path d="M8.500 15a3.500 3.500 0 0 0 3.500 3.500"/>',
+    vessel: '<path d="M12 22v-8M12 14 6 8V2M12 14l6-6V2M6 8 2.500 6.500M18 8l3.500-1.500M12 18l-4 2.500M12 18l4 2.500"/>',
+    baby: '<circle cx="12" cy="12" r="9"/><path d="M9 11v.01M15 11v.01M9.500 15a3.500 3.500 0 0 0 5 0M12 3c-1.500 1.500-.5 3.500 1.500 3"/>',
+    brain: '<path d="M12 5a3 3 0 0 0-5.500-1.500A3 3 0 0 0 4 7.500 3.500 3.500 0 0 0 3.500 13 3.500 3.500 0 0 0 6 18.500 3 3 0 0 0 12 19zM12 5a3 3 0 0 1 5.500-1.500A3 3 0 0 1 20 7.500a3.500 3.500 0 0 1 .5 5.500 3.500 3.500 0 0 1-2.500 5.500A3 3 0 0 1 12 19z"/><path d="M7 9.500c1.500 0 2.500 1 2.500 2.500M17 9.500c-1.500 0-2.500 1-2.500 2.500"/>',
+    spine: '<rect x="8.500" y="2.500" width="7" height="3.500" rx="1.200"/><rect x="8.500" y="7.700" width="7" height="3.500" rx="1.200"/><rect x="8.500" y="12.900" width="7" height="3.500" rx="1.200"/><rect x="8.500" y="18.100" width="7" height="3.500" rx="1.200"/><path d="M8.500 4.200H5M15.500 4.200H19M8.500 9.400H5M15.500 9.400H19M8.500 14.600H5M15.500 14.600H19M8.500 19.800H5M15.500 19.800H19"/>',
+    kidney: '<path d="M9.500 4C5.500 3 3 6.500 3 10.500S5 18 8 18c2.500 0 2.500-2.500 1.500-4s-1-2.500.3-3.700C11.500 8.500 12 4.700 9.500 4zM14.500 4C18.500 3 21 6.500 21 10.500S19 18 16 18c-2.500 0-2.500-2.500-1.500-4"/><path d="M10 12c1.500 0 2 1.500 2 3v6"/>',
+    stomach: '<path d="M9 2v5c0 2-4.500 2.500-4.500 8 0 1.500-.5 2.500-1.500 3.500M13 2v4c4-1.500 7.500 1 7.500 5.500 0 5-4 8.500-9 8.500-2.500 0-4 .5-5 2"/>',
+    pills: '<path d="M10.500 20.500a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7zM7 10l7 7"/><circle cx="18.500" cy="18.500" r="3"/>',
+    calc: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8.500 6h7v3h-7zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01"/>',
+    eye: '<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    ribbon: '<path d="M8 21l7.500-12c1.500-2.500 0-6-3.500-6S7 6.500 8.500 9L16 21"/>',
+    glucose: '<rect x="6" y="2" width="12" height="20" rx="4"/><rect x="9" y="5.500" width="6" height="5" rx="1"/><path d="M12 14s-2 2-2 3.200a2 2 0 0 0 4 0C14 16 12 14 12 14z"/>',
+    clip: '<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4a3 3 0 0 1 6 0v2H9zM12 10.500v6M9 13.500h6"/>'
+  };
+  const TOPIC_RULES = [
+    [/ectopic/i, 'baby', 'Anemia in pregnancy, hyperemesis gravidarum, and ectopic pregnancy.'],
+    [/placenta/i, 'baby', 'Bleeding in late pregnancy: telling the two apart and nursing priorities.'],
+    [/\brh\b|hiv/i, 'blood', 'Rh incompatibility and HIV/AIDS in the care of mother and baby.'],
+    [/h-?\s?mole|hydatid/i, 'baby', 'Hydatidiform mole: signs, treatment, and follow-up care.'],
+    [/cardio.*pregnan/i, 'heart', 'Heart conditions in pregnancy: risks, monitoring, and nursing care.'],
+    [/pregnan/i, 'baby', 'Complications of pregnancy: warning signs, assessment, and nursing care.'],
+    [/substance/i, 'pills', 'Substance use: effects, assessment, and nursing management.'],
+    [/dka|hhns/i, 'glucose', 'Diabetic emergencies: comparing DKA and HHNS, fluids, and insulin.'],
+    [/diabet/i, 'glucose', 'Blood sugar control, insulin, complications, and patient teaching.'],
+    [/spinal/i, 'spine', 'Levels of injury, complications, and nursing priorities.'],
+    [/epilep|seizure/i, 'brain', 'Seizure types, safety precautions, and medications.'],
+    [/neuro/i, 'brain', 'Neurological conditions in children: assessment and nursing care.'],
+    [/sensory/i, 'eye', 'Sensory disorders: assessment, treatment, and nursing care.'],
+    [/renal|urinary|kidney/i, 'kidney', 'Kidney and urinary tract disorders: signs, tests, and nursing care.'],
+    [/gastro/i, 'stomach', 'Digestive disorders in children: signs, treatment, and nursing care.'],
+    [/leukemia/i, 'ribbon', 'Leukemia: blood findings, treatment, and infection precautions.'],
+    [/malignan|cancer|tumou?r/i, 'ribbon', 'Childhood cancers: signs, treatment, and family-centered care.'],
+    [/calculation/i, 'calc', 'Nursing calculations: work through the numbers step by step.'],
+    [/\bmeds?\b|medication|pharma/i, 'pills', 'Commonly used medications: actions, side effects, and nursing checks.'],
+    [/croup/i, 'lungs', 'Croup in children: airway signs, treatment, and nursing priorities.'],
+    [/pn(eu|ue)monia/i, 'lungs', 'Pneumonia: assessment, oxygenation, treatment, and prevention.'],
+    [/pneumothorax/i, 'lungs', 'Collapsed lung: signs, chest tube care, and emergency actions.'],
+    [/copd/i, 'lungs', 'Chronic obstructive pulmonary disease: oxygen, medications, and teaching.'],
+    [/spirometry/i, 'lungs', 'Incentive spirometry: correct technique and patient teaching.'],
+    [/pulmonary emb/i, 'lungs', 'Pulmonary embolism: risk factors, signs, and anticoagulant care.'],
+    [/pulmonary art/i, 'lungs', 'High pressure in the lung arteries: signs, treatment, and nursing care.'],
+    [/sickle/i, 'blood', 'Sickle cell crisis: triggers, pain control, hydration, and teaching.'],
+    [/aplastic/i, 'blood', 'Bone marrow failure: blood findings, bleeding, and infection precautions.'],
+    [/thalassemia/i, 'blood', 'Inherited anemia: transfusions, iron overload, and nursing care.'],
+    [/anemia/i, 'blood', 'Types of anemia: causes, signs, treatment, and nursing care.'],
+    [/varicose|an[eu]+[ry]+[iy]*sm|raynaud|thromboang|\bpad\b|arterial|vascular disorder/i, 'vessel', 'Blood vessel disorders: circulation checks, treatment, and nursing care.'],
+    [/shock/i, 'heart', 'Pump failure: early signs, medications, and emergency nursing care.'],
+    [/r(he|hu)+e?matic/i, 'heart', 'Rheumatic fever: signs, heart involvement, and prevention.'],
+    [/pericard|myocarditis/i, 'heart', 'Inflammation of the heart: signs, treatment, and nursing care.'],
+    [/heart failure/i, 'heart', 'Heart failure: fluid balance, medications, and patient teaching.'],
+    [/infarction|coronary/i, 'heart', 'Blocked coronary blood flow: chest pain, ECG, and priority care.'],
+    [/hypertens/i, 'heart', 'High blood pressure: risk factors, medications, and lifestyle teaching.'],
+    [/cardi|heart/i, 'heart', 'Heart disorders: assessment, treatment, and nursing care.']
+  ];
+  function topicLook_(name) {
+    const rule = TOPIC_RULES.find(r => r[0].test(name));
+    return {
+      icon: TOPIC_ICONS[rule ? rule[1] : 'clip'],
+      desc: rule ? rule[2] : 'Practice questions on ' + name.replace(/[.”"\s]+$/, '') + '.'
+    };
+  }
+  // Most wrong answers a student can have and still reach PASS_THRESHOLD
+  // (rounded the same way as the score on the results screen).
+  function mistakesAllowed_(total) {
+    let wrong = 0;
+    while (wrong < total && Math.round((total - wrong - 1) / total * 100) >= PASS_THRESHOLD) wrong++;
+    return wrong;
+  }
+
   function enterDashboard(prefetchedSummaryPromise) {
     document.getElementById('welcomeMsg').textContent = 'Welcome, ' + student.name + '!';
     document.getElementById('whoami').textContent = 'ID: ' + student.id;
@@ -1340,23 +1419,27 @@
 
         const grid = document.getElementById('categoryGrid');
         grid.innerHTML = '';
-        const CATEGORY_BLURB = {
-          'MCN - Maternal & Child': 'Pregnancy, labor and delivery, postpartum, newborn care, and child health.',
-          'Medical Surgical Nursing': 'Adult health: body systems, disorders, medications, and nursing interventions.',
-          'Pediatric': 'Infants, children, and adolescents: disorders, assessment, medications, and nursing care.'
-        };
         const sections = {};
-        orderedCategories.forEach((cat, i) => {
+        const counts = {};
+        const tabs = document.createElement('div');
+        tabs.className = 'cat-tabs';
+        grid.appendChild(tabs);
+        orderedCategories.forEach((cat) => {
           const sec = document.createElement('section');
           sec.className = 'sec';
           sec.innerHTML =
-            '<div class="sec-num">' + (i + 1) + '</div>' +
-            '<h2 class="sec-title">' + esc_(cat) + '</h2>' +
-            '<span class="sec-tag">' + byCategory[cat] + ' practice test' + (byCategory[cat] === 1 ? '' : 's') + '</span>' +
-            '<p class="sec-desc">' + esc_(CATEGORY_BLURB[cat] || 'Practice tests for this category.') + '</p>' +
+            '<div class="sec-head"><h2 class="sec-title">' + esc_(cat) + '</h2>' +
+            '<span class="sec-count">' + byCategory[cat] + ' practice test' + (byCategory[cat] === 1 ? '' : 's') + '</span></div>' +
             '<div class="sec-list"><div class="sec-loading">Loading tests...</div></div>';
           grid.appendChild(sec);
           sections[cat] = sec.querySelector('.sec-list');
+          counts[cat] = sec.querySelector('.sec-count');
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.className = 'cat-tab';
+          tab.textContent = cat;
+          tab.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+          tabs.appendChild(tab);
         });
 
         const loaded = {};
@@ -1389,27 +1472,48 @@
             if (!list) return;
             const sorted = list.slice().sort(testSort_);
             const shown = term ? sorted.filter(t => (t.shortLabel || t.label).toLowerCase().indexOf(term) !== -1) : sorted;
+            const doneCount = sorted.filter(t => t.completed).length;
+            const questionSum = sorted.reduce((n, t) => n + t.totalQuestions, 0);
+            counts[cat].textContent = doneCount + ' of ' + sorted.length + ' completed · ' + questionSum + ' questions';
             box.innerHTML = '';
             if (!shown.length) {
               box.innerHTML = '<div class="sec-loading">' + (term ? 'No tests match your search.' : 'No tests yet.') + '</div>';
               return;
             }
-            shown.forEach((t, idx) => {
+            shown.forEach((t) => {
+              const name = t.shortLabel || t.label;
+              const look = topicLook_(name);
               const saved = !t.completed ? getSavedProgress(t.key) : null;
               const inProgress = !!(saved && saved.index > 0);
               const passed = t.completed && t.bestPct >= PASS_THRESHOLD;
               const isNext = !!next && next.key === t.key;
-              const row = document.createElement('div');
-              row.className = 'trow';
-              row.innerHTML =
-                '<div class="tthumb c' + (sorted.indexOf(t) % 4) + '">' + (isNext ? '<span class="tnext">Next</span>' : (sorted.indexOf(t) + 1)) + '</div>' +
-                '<div class="tbody"><div class="tname">' + esc_(t.shortLabel || t.label) + '</div>' +
-                  '<div class="tmeta">' + t.totalQuestions + ' question' + (t.totalQuestions === 1 ? '' : 's') + '</div></div>' +
-                (t.completed
-                  ? '<span class="tstat ' + (passed ? 'pass' : 'fail') + '">' + (passed ? '&#10003; ' : '') + t.bestPct + '%</span>'
-                  : inProgress ? '<span class="tstat resume">Resume</span>' : '<span class="tstat go">&rsaquo;</span>');
-              row.addEventListener('click', () => enterQuiz(t.key, t.label, t.shortLabel));
-              box.appendChild(row);
+              const allowed = mistakesAllowed_(t.totalQuestions);
+              const badge = t.completed
+                ? '<span class="tbadge ' + (passed ? 'pass' : 'fail') + '">' + (passed ? '&#10003; ' : '') + t.bestPct + '%</span>'
+                : inProgress ? '<span class="tbadge">Continue</span>'
+                : isNext ? '<span class="tbadge">Next</span>' : '';
+              const foot = t.completed
+                ? '<div><b>' + t.totalQuestions + '</b><span>questions</span></div>' +
+                  '<div><b>' + (passed ? 'Passed' : 'Not passed') + '</b><span>Click to retake</span></div>'
+                : inProgress
+                ? '<div><b>' + saved.index + '/' + t.totalQuestions + '</b><span>Attempted</span></div>' +
+                  '<div><b>Incomplete</b><span>Click to resume</span></div>'
+                : '<div><b>' + t.totalQuestions + '</b><span>questions</span></div>' +
+                  '<div><b>' + allowed + ' mistake' + (allowed === 1 ? '' : 's') + '</b><span>Allowed to pass</span></div>';
+              const card = document.createElement('div');
+              card.className = 'tcard';
+              card.tabIndex = 0;
+              card.setAttribute('role', 'button');
+              card.innerHTML =
+                '<div class="tpic c' + (sorted.indexOf(t) % 4) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + look.icon + '</svg>' + badge + '</div>' +
+                '<div class="tbody"><div class="tname">' + esc_(name) + '</div><div class="tdesc">' + esc_(look.desc) + '</div></div>' +
+                '<div class="tfoot">' + foot + '</div>';
+              const open = () => enterQuiz(t.key, t.label, t.shortLabel);
+              card.addEventListener('click', open);
+              card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+              });
+              box.appendChild(card);
             });
           });
 
