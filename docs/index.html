@@ -134,7 +134,7 @@
   .footer-note a:hover { text-decoration: underline; }
   .auth-tabs { display: flex; border-bottom: 1px solid #e4e9e7; margin: 22px 0 20px; }
   .auth-tab {
-    flex: 1; background: none; border: none; padding: 10px 4px 12px; font-size: 13.5px; font-weight: 600;
+    flex: 1 0 auto; white-space: nowrap; background: none; border: none; padding: 10px 4px 12px; font-size: 13.5px; font-weight: 600;
     color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
   }
   .auth-tab:hover { color: var(--text); }
@@ -415,6 +415,53 @@
     box-shadow: 0 6px 16px rgba(31,111,235,0.25);
   }
   #quizView .submit-bar .start:hover { background: #1a5fcb; }
+
+  /* ---------- Desktop layout (phones and small tablets keep the single column) ---------- */
+  .login-hero, .qside { display: none; }
+  @media (min-width: 900px) {
+    body { display: block; background: var(--bg); }
+    #appRoot { max-width: none; box-shadow: none; }
+
+    #loginView.active { gap: 72px; padding: 40px; }
+    .login-hero { display: block; max-width: 520px; color: #fff; }
+    .login-hero h2 { font-size: 40px; line-height: 1.18; margin: 0 0 22px; font-weight: 800; }
+    .login-hero ul { list-style: none; padding: 0; margin: 0; }
+    .login-hero li { font-size: 17px; margin-bottom: 12px; opacity: 0.95; display: flex; gap: 12px; }
+    .login-hero li::before { content: '\2713'; color: #7fe0a2; font-weight: 800; }
+    #loginView .card { margin: 0; flex: 0 0 420px; max-width: 420px; }
+
+    header { padding-left: max(24px, calc((100% - 960px) / 2)); padding-right: max(24px, calc((100% - 960px) / 2)); }
+    main { max-width: 800px; }
+    #adminView main { max-width: 960px; }
+    .welcome h1 { font-size: 28px; }
+    #adminSlot { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    #adminSlot > * { margin: 0; }
+    .next-wrap { max-width: 480px; margin-left: auto; margin-right: auto; }
+    .sec { padding-left: 52px; }
+    .sec-title { font-size: 24px; }
+    .tthumb { width: 104px; height: 68px; font-size: 24px; }
+    .tname { font-size: 16px; }
+
+    .qtop { max-width: 1120px; margin: 0 auto; padding-top: 24px; }
+    #quizView main {
+      max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+      column-gap: 24px; align-items: start; align-content: start;
+    }
+    #quizView main > * { grid-column: 1 / -1; }
+    #quizView main > .q-card { grid-column: 1; grid-row: 1; margin: 0; padding: 34px 36px 22px; }
+    #quizView main > .submit-bar { grid-column: 1; grid-row: 2; }
+    #quizView main > .qside { display: block; grid-column: 2; grid-row: 1 / span 2; }
+    #quizView .q-text { font-size: 28px; }
+    #quizView .choice { font-size: 17px; }
+    #quizView .submit-bar .start { max-width: 320px; }
+    .qside { background: var(--card); border-radius: 20px; padding: 22px; box-shadow: 0 2px 10px rgba(20,30,60,0.06); }
+    .qside h3 { margin: 0 0 14px; font-size: 15px; color: var(--text); }
+    .qstat { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); padding: 9px 0; border-bottom: 1px solid #eef0f5; }
+    .qstat b { color: var(--text); }
+    .qstat.ok b { color: var(--correct); }
+    .qstat.no b { color: var(--incorrect); }
+    .qhint { font-size: 12.5px; color: var(--muted); margin: 14px 0 0; line-height: 1.5; }
+  }
 </style>
 </head>
 <body>
@@ -422,6 +469,15 @@
 
 <!-- ===================== LOGIN / REGISTER / CONTACT US VIEW ===================== -->
 <div id="loginView" class="view active">
+  <div class="login-hero">
+    <h2>Nursing practice questions that build your clinical judgment</h2>
+    <ul>
+      <li>A rationale after every question</li>
+      <li>Maternal &amp; Child and Medical Surgical Nursing</li>
+      <li>Your place is saved, so you can resume any test</li>
+      <li>5-month free trial for new members</li>
+    </ul>
+  </div>
   <div class="card">
     <div class="badge">PYL</div>
     <h1>Passyoulike</h1>
@@ -1574,8 +1630,24 @@
         }
       });
 
+      const side = document.createElement('aside');
+      side.className = 'qside';
+      const paintSide = () => {
+        const done = currentIndex + (answered ? 1 : 0);
+        side.innerHTML = '<h3>This test</h3>' +
+          '<div class="qstat"><span>Answered</span><b>' + done + ' of ' + questions.length + '</b></div>' +
+          '<div class="qstat ok"><span>Correct</span><b>' + score + '</b></div>' +
+          '<div class="qstat no"><span>Incorrect</span><b>' + (done - score) + '</b></div>' +
+          '<div class="qstat"><span>Score so far</span><b>' + (done ? Math.round(score / done * 100) + '%' : '-') + '</b></div>' +
+          '<div class="qstat"><span>Passing score</span><b>' + PASS_THRESHOLD + '%</b></div>' +
+          '<p class="qhint">Keyboard: press A, B, C or D to answer, then Enter for the next question.</p>';
+      };
+      paintSide();
+      choiceEls.forEach(wrap => wrap.addEventListener('click', paintSide));
+
       container.appendChild(card);
       container.appendChild(navBar);
+      container.appendChild(side);
       progressEl.innerHTML = '<b>' + (currentIndex + 1) + '</b>/' + questions.length;
       document.getElementById('progressFill').style.width = Math.round(((currentIndex + 1) / questions.length) * 100) + '%';
       window.scrollTo(0, 0);
@@ -1610,6 +1682,21 @@
 
     renderQuestion();
   }
+
+  // Desktop keyboard answering on the quiz screen.
+  document.addEventListener('keydown', (e) => {
+    if (!document.getElementById('quizView').classList.contains('active')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
+    const key = e.key.toUpperCase();
+    if (/^[ABCD]$/.test(key)) {
+      const choice = document.querySelector('#quizContainer .choice[data-letter="' + key + '"]');
+      if (choice) choice.click();
+    } else if (e.key === 'Enter') {
+      const next = document.querySelector('#quizContainer .submit-bar .start');
+      if (next && next.style.display !== 'none') next.click();
+    }
+  });
 
   // ---------- Admin panel (members + questions) ----------
   // Every call below carries student.adminToken; the server rejects anything
