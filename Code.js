@@ -193,6 +193,7 @@ const API_FUNCTIONS_ = {
   getTestThumbs: getTestThumbs,
   getTestPhotos: getTestPhotos,
   getTestPhoto: getTestPhoto,
+  getRationaleFile: getRationaleFile,
   saveResult: saveResult,
   getResultsSummary: getResultsSummary,
   getMaintenanceStatus: getMaintenanceStatus,
@@ -214,7 +215,9 @@ const API_FUNCTIONS_ = {
   adminCreateTopic: adminCreateTopic,
   adminAddPhoto: adminAddPhoto,
   adminDeletePhoto: adminDeletePhoto,
-  adminSetCoverPhoto: adminSetCoverPhoto
+  adminSetCoverPhoto: adminSetCoverPhoto,
+  adminAddRationaleFile: adminAddRationaleFile,
+  adminDeleteRationaleFile: adminDeleteRationaleFile
 };
 
 function handleApiRequest_(action, argsJson) {
@@ -604,7 +607,8 @@ function adminGetQuestions(adminToken, sheetName) {
       question: cell(row, layout.question),
       A: cell(row, layout.A), B: cell(row, layout.B), C: cell(row, layout.C), D: cell(row, layout.D),
       answer: cell(row, layout.answer).trim().toUpperCase(),
-      rationale: cell(row, layout.rationale)
+      rationale: cell(row, layout.rationale),
+      files: parseFiles_(cell(row, layout.files))
     };
     if (!q.question && !q.A && !q.B && !q.C && !q.D) continue;
     q.valid = ['A', 'B', 'C', 'D'].indexOf(q.answer) !== -1 && !!q.question;
@@ -856,6 +860,138 @@ function adminSetCoverPhoto(adminToken, id) {
   });
 }
 
+// ---------- Rationale files ----------
+// Photos and PDFs attached to a question's rationale. The question's own row
+// keeps the list, as JSON [{ id, name, type }] in a "Rationale Files" column
+// added on first use, so the files stay with the question when rows move. The
+// contents go in a "Files" tab of the photo spreadsheet, split up the same way
+// as review photos. Columns: A ID, B Name, C Type, D Parts, E.. pieces.
+const FILES_HEADER_ = 'Rationale Files';
+const FILE_MAX_CHARS_ = 7000000; // a PDF of about 5 MB
+const FILE_MAX_PER_QUESTION_ = 5;
+const FILE_WRITE_PARTS_ = 40; // pieces written per call
+const FILE_DATA_RE_ = /^data:(image\/jpeg|application\/pdf);base64,[A-Za-z0-9+\/]+=*$/;
+
+function parseFiles_(cell) {
+  try {
+    const list = JSON.parse(String(cell || '[]'));
+    return Array.isArray(list) ? list.filter(function (f) { return f && f.id; }).map(function (f) {
+      return { id: String(f.id), name: String(f.name || 'File'), type: f.type === 'pdf' ? 'pdf' : 'image' };
+    }) : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+function filesSheet_(createIfMissing) {
+  const photos = photoSheet_(createIfMissing);
+  if (!photos) return null;
+  const ss = photos.getParent();
+  let sheet = ss.getSheetByName('Files');
+  if (!sheet && createIfMissing) {
+    sheet = ss.insertSheet('Files', ss.getSheets().length); // last, so Photos stays the first tab
+    sheet.getRange(1, 1, 1, 5).setValues([['ID', 'Name', 'Type', 'Parts', 'File data (do not edit)']]);
+  }
+  return sheet;
+}
+
+function findFile_(sheet, id) {
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(id)) return { row: i + 2, parts: Number(rows[i][3]) };
+  }
+  return null;
+}
+
+function getRationaleFile(id) {
+  const sheet = filesSheet_(false);
+  const f = findFile_(sheet, id);
+  const row = f ? sheet.getRange(f.row, 1, 1, 4 + f.parts).getValues()[0] : null;
+  if (!row || String(row[0]) !== String(id)) throw new Error('That file is no longer available.');
+  return row.slice(4).map(function (part) { return String(part).slice(1); }).join('');
+}
+
+// Finds a question's row, making sure it is still the question the admin was
+// looking at.
+function requireQuestionRow_(sheetName, row, expectedQuestion) {
+  const sheet = requireTopicSheet_(sheetName);
+  const lastCol = sheet.getLastColumn();
+  const layout = lastCol ? deriveColumnLayout_(sheet.getRange(1, 1, 1, lastCol).getValues()[0]) : null;
+  if (!layout) throw new Error('This tab has no "Question" / "Correct Answer" header row.');
+  const targetRow = Number(row);
+  if (!(targetRow >= 2 && targetRow <= sheet.getLastRow())) {
+    throw new Error('That question no longer exists. Reload the list.');
+  }
+  const actual = String(sheet.getRange(targetRow, layout.question + 1).getValue() || '').trim().slice(0, 80);
+  if (actual !== String(expectedQuestion || '').trim().slice(0, 80)) {
+    throw new Error('The sheet changed since you loaded it. Reload the list and try again.');
+  }
+  return { sheet: sheet, layout: layout, row: targetRow, lastCol: lastCol };
+}
+
+function adminAddRationaleFile(adminToken, sheetName, row, expectedQuestion, name, data) {
+  requireAdmin_(adminToken);
+  const content = String(data || '');
+  if (content.length > FILE_MAX_CHARS_) throw new Error('That file is too large. The limit is 5 MB.');
+  const kind = FILE_DATA_RE_.exec(content);
+  if (!kind) throw new Error('Only photos and PDF files can be attached.');
+  const file = {
+    id: 'f' + Utilities.getUuid(),
+    name: String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100) || 'File',
+    type: kind[1] === 'application/pdf' ? 'pdf' : 'image'
+  };
+  return withLock_(function () {
+    const q = requireQuestionRow_(sheetName, row, expectedQuestion);
+    let col = q.layout.files + 1;
+    if (!col) {
+      col = q.lastCol + 1;
+      if (col > q.sheet.getMaxColumns()) q.sheet.insertColumnsAfter(q.sheet.getMaxColumns(), 1);
+      q.sheet.getRange(1, col).setValue(FILES_HEADER_);
+    }
+    const cell = q.sheet.getRange(q.row, col);
+    const list = parseFiles_(cell.getValue());
+    if (list.length >= FILE_MAX_PER_QUESTION_) {
+      throw new Error('A question can have up to ' + FILE_MAX_PER_QUESTION_ + ' files.');
+    }
+
+    const parts = [];
+    for (let i = 0; i < content.length; i += PHOTO_PART_CHARS_) parts.push('x' + content.slice(i, i + PHOTO_PART_CHARS_));
+    const sheet = filesSheet_(true);
+    const newRow = sheet.getLastRow() + 1;
+    if (newRow > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+    const extraCols = 4 + parts.length - sheet.getMaxColumns();
+    if (extraCols > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), extraCols);
+    // "x" keeps a name such as "=1" from being read as a formula.
+    sheet.getRange(newRow, 1, 1, 4).setValues([[file.id, 'x' + file.name, file.type, parts.length]]);
+    for (let i = 0; i < parts.length; i += FILE_WRITE_PARTS_) {
+      const some = parts.slice(i, i + FILE_WRITE_PARTS_);
+      sheet.getRange(newRow, 5 + i, 1, some.length).setValues([some]);
+      SpreadsheetApp.flush();
+    }
+
+    // Linked last, so students never see a half-saved file.
+    cell.setValue(JSON.stringify(list.concat([file])));
+    return { ok: true, file: file };
+  });
+}
+
+function adminDeleteRationaleFile(adminToken, sheetName, row, expectedQuestion, id) {
+  requireAdmin_(adminToken);
+  return withLock_(function () {
+    const q = requireQuestionRow_(sheetName, row, expectedQuestion);
+    if (q.layout.files !== -1) {
+      const cell = q.sheet.getRange(q.row, q.layout.files + 1);
+      const left = parseFiles_(cell.getValue()).filter(function (f) { return f.id !== String(id); });
+      cell.setValue(left.length ? JSON.stringify(left) : '');
+    }
+    const sheet = filesSheet_(false);
+    const f = findFile_(sheet, id);
+    if (f) sheet.deleteRow(f.row);
+    return { ok: true };
+  });
+}
+
 // ---------- Forgot password ----------
 // A 6-digit code is emailed to the address on file and cached (not stored in
 // the sheet) for 10 minutes with a limited number of guesses, so a reset
@@ -1013,7 +1149,8 @@ function deriveColumnLayout_(headerRow) {
     C: find(['choice c', 'c']),
     D: find(['choice d', 'd']),
     answer: find(['correct answer', 'answer']),
-    rationale: find(['rationale'])
+    rationale: find(['rationale']),
+    files: find([FILES_HEADER_.toLowerCase()])
   };
 
   // No recognizable Question/Answer columns — not actually a quiz sheet
@@ -1277,7 +1414,8 @@ function getQuestionSet(setKey, studentId) {
         D: String(row[layout.D] || '')
       },
       answer: answer,
-      rationale: String(row[layout.rationale] || '')
+      rationale: String(row[layout.rationale] || ''),
+      files: layout.files === -1 ? [] : parseFiles_(row[layout.files])
     });
   }
   return questions;

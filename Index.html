@@ -341,7 +341,18 @@
   .next-btn.done { background: var(--primary); box-shadow: none; cursor: default; }
   .next-note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
   .dash-search { margin-bottom: 18px; }
-  .path { position: relative; }
+  .path { position: relative; scroll-margin-top: 10px; }
+  /* Floating "back to categories" bubble; appears once the tabs scroll away. */
+  .to-cats {
+    position: fixed; z-index: 20; right: max(18px, calc((100vw - var(--app-width)) / 2 + 18px)); bottom: calc(20px + env(safe-area-inset-bottom));
+    width: 52px; height: 52px; border: 0; border-radius: 50%; background: #1f6feb; color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 22px rgba(20,30,60,0.32);
+    opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .2s ease, transform .2s ease, visibility .2s;
+  }
+  .to-cats.show { opacity: 1; visibility: visible; transform: none; }
+  .to-cats:hover { background: #1a5fcb; }
+  .to-cats:focus-visible { outline: 3px solid #1f6feb; outline-offset: 3px; }
+  .to-cats svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .cat-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 22px; border-bottom: 1px solid #dde5e2; scrollbar-width: none; }
   .cat-tabs::-webkit-scrollbar { display: none; }
   .cat-tab {
@@ -423,6 +434,22 @@
   .pitem .adm-actions { margin-top: 6px; gap: 6px; }
   .pitem .mini-btn { padding: 5px 8px; font-size: 11.5px; }
 
+  /* ---------- Rationale files ---------- */
+  .rfiles { margin-top: 12px; display: grid; gap: 10px; }
+  .rfile-img { display: block; width: 100%; padding: 0; border: 1px solid #e6dfc8; border-radius: 10px; overflow: hidden; background: #fff; cursor: zoom-in; }
+  .rfile-img img { display: block; width: 100%; height: auto; }
+  .rfile-pdf {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 13px; border: 1px solid #e6dfc8; border-radius: 10px;
+    background: #fff; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .rfile-pdf:hover { border-color: #1f6feb; }
+  .rfile-pdf span { min-width: 0; overflow-wrap: anywhere; }
+  .rfile-pdf .tag { flex: 0 0 auto; background: #b3261e; color: #fff; border-radius: 5px; padding: 3px 7px; font-size: 11px; font-weight: 800; }
+  .rfile-pdf .act { flex: 0 0 auto; margin-left: auto; color: #1f6feb; font-size: 13px; }
+  .rfile-note { font-size: 13px; color: var(--muted); }
+  .qf-file { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #e6ece9; font-size: 13.5px; color: var(--text); }
+  .qf-file span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
   /* ---------- Quiz screen (nurse.plus-style) ---------- */
   #quizView { background: #f1f3f8; min-height: 100vh; }
   .qtop { padding: 14px 16px 6px; }
@@ -489,6 +516,7 @@
     .sec-title { font-size: 23px; }
     .sec-count { font-size: 13.5px; }
     .sec-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+    .to-cats { right: 28px; bottom: 28px; }
     .sec-list.collapsed .tcard:nth-child(n+4) { display: none; }
     .sec-more.fits-phone:not([hidden]) { display: block; }
     .tpic { height: 150px; }
@@ -738,6 +766,9 @@
       <div class="loading">Loading categories... Please wait (up to 5 minutes based on your internet speed).</div>
     </div>
   </main>
+  <button type="button" class="to-cats" id="toCatsBtn" aria-label="Back to categories" title="Back to categories">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+  </button>
 </div>
 
 <!-- ===================== CATEGORY TESTS VIEW ===================== -->
@@ -897,6 +928,10 @@
           </select>
           <label class="adm-label" for="qfRationale">Rationale (shown after they answer)</label>
           <textarea id="qfRationale"></textarea>
+          <label class="adm-label" for="qfFileBtn">Rationale photos and PDFs (up to 5 files, PDFs up to 5 MB)</label>
+          <div id="qfFileList"></div>
+          <button type="button" class="mini-btn" id="qfFileBtn" style="margin-top:8px;">+ Add photo or PDF</button>
+          <input type="file" id="qfFile" accept="image/*,application/pdf,.pdf" multiple style="display:none;">
           <div class="adm-actions">
             <button type="submit" class="mini-btn primary" id="qfSave">Save question</button>
             <button type="button" class="mini-btn" id="qfCancel">Cancel</button>
@@ -1396,6 +1431,17 @@
     return wrong;
   }
 
+  // ---------- Back to categories bubble ----------
+  const toCatsBtn = document.getElementById('toCatsBtn');
+  const categoryGridEl = document.getElementById('categoryGrid');
+  window.addEventListener('scroll', () => {
+    toCatsBtn.classList.toggle('show', dashboardView.classList.contains('active') && categoryGridEl.getBoundingClientRect().top < -60);
+  }, { passive: true });
+  toCatsBtn.addEventListener('click', () => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    categoryGridEl.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  });
+
   // Categories opened with "View all"; remembered when returning from a test.
   const expandedCategories = {};
 
@@ -1852,6 +1898,78 @@
     loadNext();
   }
 
+  // ---------- Rationale files ----------
+  // Shown under the rationale once a question is answered. Photos load by
+  // themselves; a PDF is only downloaded when it's tapped.
+  const rationaleFileCache = {}; // id -> promise of the file's data URL
+
+  function getRationaleFile_(id) {
+    if (!rationaleFileCache[id]) {
+      rationaleFileCache[id] = callServer_('getRationaleFile', id).catch((err) => {
+        delete rationaleFileCache[id]; // so tapping again retries
+        throw err;
+      });
+    }
+    return rationaleFileCache[id];
+  }
+
+  function pdfUrl_(dataUrl) {
+    const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  }
+
+  function showRationaleFiles_(files, parent) {
+    if (!files || !files.length) return;
+    const box = document.createElement('div');
+    box.className = 'rfiles';
+    files.forEach((f) => {
+      const holder = document.createElement('div');
+      box.appendChild(holder);
+      if (f.type === 'pdf') pdfButton_(f, holder);
+      else rationalePhoto_(f, holder);
+    });
+    parent.appendChild(box);
+  }
+
+  function rationalePhoto_(f, holder) {
+    holder.innerHTML = '<div class="rfile-note">Loading photo...</div>';
+    getRationaleFile_(f.id).then((src) => {
+      holder.innerHTML = '<button type="button" class="rfile-img"><img alt="' + esc_(f.name) + '" src="' + esc_(src) + '"></button>';
+      const img = holder.querySelector('img');
+      holder.querySelector('button').addEventListener('click', () => zoomPhoto_(img));
+    }).catch(() => {
+      holder.innerHTML = '<button type="button" class="mini-btn">Photo could not be loaded. Tap to retry.</button>';
+      holder.querySelector('button').addEventListener('click', () => rationalePhoto_(f, holder));
+    });
+  }
+
+  // Browsers block a new tab opened after a download finishes, so once the PDF
+  // has arrived the button turns into a plain link for the student to tap.
+  function pdfButton_(f, holder) {
+    const inner = (act) => '<span class="tag">PDF</span><span>' + esc_(f.name) + '</span><span class="act">' + act + '</span>';
+    holder.innerHTML = '<button type="button" class="rfile-pdf">' + inner('Load') + '</button>';
+    const btn = holder.querySelector('button');
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      btn.innerHTML = inner('Loading...');
+      getRationaleFile_(f.id).then((data) => {
+        const link = document.createElement('a');
+        link.className = 'rfile-pdf';
+        link.href = pdfUrl_(data);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.innerHTML = inner('Open');
+        holder.innerHTML = '';
+        holder.appendChild(link);
+      }).catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = inner('Failed. Retry');
+      });
+    });
+  }
+
   function zoomPhoto_(img) {
     const back = document.activeElement;
     const el = document.createElement('div');
@@ -1936,6 +2054,7 @@
             }
           });
           rationale.classList.add('show');
+          showRationaleFiles_(q.files, rationale);
           if (letter === q.answer) score++;
           nextBtn.style.display = 'inline-block';
           navBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2384,7 +2503,8 @@
         '<div class="adm-row">' +
           '<div style="min-width:0;flex:1;">' +
             '<div class="adm-sub">Q' + q.n + ' · sheet row ' + q.row +
-              (q.valid ? '' : ' · <span class="pill bad">needs fix</span>') + '</div>' +
+              (q.valid ? '' : ' · <span class="pill bad">needs fix</span>') +
+              (q.files && q.files.length ? ' · <span class="pill gray">' + q.files.length + ' file' + (q.files.length === 1 ? '' : 's') + '</span>' : '') + '</div>' +
             '<div class="adm-qtext">' + esc_(q.question || '(blank question)') + '</div>' +
           '</div>' +
           '<span class="pill ok" title="Correct answer">' + esc_(q.answer || '?') + '</span>' +
@@ -2407,6 +2527,10 @@
   qSearch.addEventListener('input', renderQuestions_);
 
   function openQForm_(q) {
+    if (qfBusy) return;
+    qfQuestion = q || null;
+    qfPending = [];
+    renderQfFiles_();
     editingRow = q ? q.row : null;
     $a('qfQuestion').value = q ? q.question : '';
     $a('qfA').value = q ? q.A : '';
@@ -2423,17 +2547,96 @@
 
   function closeQForm_() {
     editingRow = null;
+    qfQuestion = null;
+    qfPending = [];
     qForm.reset();
     qForm.style.display = 'none';
   }
   $a('qAddBtn').addEventListener('click', () => openQForm_(null));
   $a('qfCancel').addEventListener('click', closeQForm_);
 
-  qForm.addEventListener('submit', (e) => {
+  // ----- Rationale files (admin) -----
+  // New files wait in qfPending until the question is saved, because a file is
+  // attached to a saved question's row.
+  const MAX_PDF_BYTES = 5 * 1024 * 1024;
+  let qfQuestion = null; // the saved question being edited, or null when adding
+  let qfPending = [];    // [{ name, data }]
+  let qfBusy = false;
+
+  function renderQfFiles_() {
+    const el = $a('qfFileList');
+    el.innerHTML = '';
+    const line = (text, note) => {
+      const d = document.createElement('div');
+      d.className = 'qf-file';
+      d.innerHTML = '<span>' + esc_(text) + '</span>' + (note ? '<span class="pill warn">' + note + '</span>' : '') +
+        '<button type="button" class="mini-btn danger">Remove</button>';
+      el.appendChild(d);
+      return d.querySelector('button');
+    };
+    ((qfQuestion && qfQuestion.files) || []).forEach((f) => {
+      const q = qfQuestion;
+      const sheet = currentTopic.sheet;
+      armedDelete_(line((f.type === 'pdf' ? 'PDF: ' : 'Photo: ') + f.name), 'Remove', () => {
+        adminCall_('adminDeleteRationaleFile', sheet, q.row, q.question, f.id).then(() => {
+          q.files = q.files.filter((x) => x.id !== f.id);
+          adminMsg_('File removed.', 'ok');
+        }).catch(adminErr_).then(() => {
+          if (qfQuestion === q) renderQfFiles_();
+          renderQuestions_();
+        });
+      });
+    });
+    qfPending.forEach((f) => {
+      line(f.name, 'Uploads when you save').addEventListener('click', () => {
+        if (qfBusy) return;
+        qfPending = qfPending.filter((x) => x !== f);
+        renderQfFiles_();
+      });
+    });
+  }
+
+  function readRationaleFile_(file) {
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
+      return readPhoto_(file).then((p) => ({ name: file.name, data: p.full }));
+    }
+    if (file.size > MAX_PDF_BYTES) {
+      return Promise.reject(new Error('"' + file.name + '" is larger than 5 MB. Please use a smaller PDF.'));
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = String(reader.result).split(',')[1] || '';
+        // Every real PDF starts with "%PDF", which is "JVBER" in base64.
+        if (base64.indexOf('JVBER') !== 0) reject(new Error('"' + file.name + '" is not a valid PDF.'));
+        else resolve({ name: file.name, data: 'data:application/pdf;base64,' + base64 });
+      };
+      reader.onerror = () => reject(new Error('"' + file.name + '" could not be read.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  $a('qfFileBtn').addEventListener('click', () => $a('qfFile').click());
+  $a('qfFile').addEventListener('change', async () => {
+    const files = Array.from($a('qfFile').files);
+    $a('qfFile').value = '';
+    const pending = qfPending; // replaced if the form is closed meanwhile
+    for (const file of files) {
+      const have = ((qfQuestion && qfQuestion.files) || []).length + pending.length;
+      if (have >= 5) { adminMsg_('A question can have up to 5 files.', 'err'); break; }
+      try { pending.push(await readRationaleFile_(file)); } catch (err) { adminErr_(err); }
+    }
+    if (pending === qfPending) renderQfFiles_();
+  });
+
+  qForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (qfBusy) return;
     const btn = $a('qfSave');
-    btn.disabled = true;
-    adminCall_('adminSaveQuestion', currentTopic.sheet, editingRow, {
+    const topic = currentTopic;
+    const wasEdit = editingRow !== null;
+    const total = qfPending.length;
+    const values = {
       question: $a('qfQuestion').value,
       A: $a('qfA').value,
       B: $a('qfB').value,
@@ -2441,13 +2644,35 @@
       D: $a('qfD').value,
       answer: $a('qfAnswer').value,
       rationale: $a('qfRationale').value
-    }).then(() => {
-      btn.disabled = false;
-      const wasEdit = editingRow !== null;
+    };
+    const lock = (on) => {
+      qfBusy = on;
+      [btn, $a('qfCancel'), $a('qfFileBtn'), $a('qAddBtn'), $a('qBackBtn')].forEach((b) => { b.disabled = on; });
+    };
+    lock(true);
+    try {
+      const res = await adminCall_('adminSaveQuestion', topic.sheet, editingRow, values);
+      // From here on the question exists, so a retry after a failed upload must
+      // update it instead of adding it a second time.
+      editingRow = res.row;
+      qfQuestion = Object.assign({ files: [] }, qfQuestion, values, { row: res.row });
+      while (qfPending.length) {
+        btn.textContent = 'Uploading file ' + (total - qfPending.length + 1) + ' of ' + total + '...';
+        const up = await adminCall_('adminAddRationaleFile', topic.sheet, res.row, values.question, qfPending[0].name, qfPending[0].data);
+        qfQuestion.files = qfQuestion.files.concat([up.file]);
+        qfPending.shift();
+      }
+      lock(false);
       closeQForm_();
       adminMsg_(wasEdit ? 'Question saved.' : 'Question added.', 'ok');
-      loadQuestions_();
-    }).catch((err) => { btn.disabled = false; adminErr_(err); });
+    } catch (err) {
+      lock(false);
+      btn.textContent = editingRow ? 'Save changes' : 'Add question';
+      renderQfFiles_();
+      adminErr_(err);
+      if (editingRow === null) return;
+    }
+    if (currentTopic === topic) loadQuestions_();
   });
 
   // ----- Review photos (admin) -----
