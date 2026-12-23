@@ -644,7 +644,7 @@
     <h2>Nursing practice questions that build your clinical judgment</h2>
     <ul>
       <li>A rationale after every question</li>
-      <li>Maternal &amp; Child, Medical Surgical, and Pediatric Nursing</li>
+      <li>Maternal &amp; Child, Medical Surgical, Pediatric, and Psychiatric Nursing</li>
       <li>Your place is saved, so you can resume any test</li>
       <li>5-month free trial for new members</li>
     </ul>
@@ -933,6 +933,7 @@
             <option>MCN - Maternal &amp; Child</option>
             <option>Medical Surgical Nursing</option>
             <option>Pediatric</option>
+            <option>Psychiatric Nursing</option>
           </select>
           <label class="adm-label" for="qNewTopicName">Topic name</label>
           <input type="text" id="qNewTopicName" placeholder="e.g. Hematology" required>
@@ -1021,7 +1022,7 @@
   let currentTitle = '';
   let currentCategory = null;
 
-  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric'];
+  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing'];
   const PASS_THRESHOLD = 75; // percent score needed to pass a test
 
   const loginView = document.getElementById('loginView');
@@ -2667,7 +2668,7 @@
     const el = $a('qTopicList');
     el.innerHTML = '';
     let any = false;
-    ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric'].forEach((cat) => {
+    ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing'].forEach((cat) => {
       const rows = (adminTopics || [])
         .filter((t) => t.category === cat && (!term || t.topic.toLowerCase().indexOf(term) !== -1))
         .sort((a, b) => a.topic.localeCompare(b.topic));
