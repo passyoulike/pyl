@@ -229,6 +229,23 @@
   }
   .rationale.show { display: block; }
   .rationale strong { color: var(--text); }
+  /* ---------- Review material (shown after the test) ---------- */
+  .rv-head { margin: 26px 0 14px; }
+  .rv-head h2 { font-size: 20px; margin: 0 0 4px; color: var(--text); }
+  .rv-head p { font-size: 13.5px; margin: 0; color: var(--muted); line-height: 1.5; }
+  .rv-card { background: var(--card); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.05); }
+  .rv-card h3 { font-size: 16px; margin: 0 0 10px; color: var(--primary); }
+  .rv-card p, .rv-card li { font-size: 14px; line-height: 1.55; color: var(--text); }
+  .rv-card p { margin: 0 0 10px; }
+  .rv-card ul, .rv-card ol { margin: 0 0 10px; padding-left: 20px; }
+  .rv-card li { margin-bottom: 5px; }
+  .rv-card > :last-child { margin-bottom: 0; }
+  .rv-card .rv-tip { background: #f7f4ea; color: #4a3f22; border-radius: 8px; padding: 10px 12px; }
+  .rv-scroll { overflow-x: auto; margin-bottom: 10px; }
+  .rv-card table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.45; }
+  .rv-card th, .rv-card td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid #dfe6e3; color: var(--text); }
+  .rv-card th { background: #eef4f2; color: var(--primary-dark); }
+
   .submit-bar { background: var(--bg); padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); text-align: center; }
   .unanswered-warning { color: var(--incorrect); font-size: 13px; text-align: center; margin-top: 8px; display: none; }
   .unanswered-warning.show { display: block; }
@@ -632,6 +649,7 @@
     <ul>
       <li>A rationale after every question</li>
       <li>Maternal &amp; Child, Medical Surgical, Pediatric, and Psychiatric Nursing</li>
+      <li>Prioritization, Delegation and Assignment</li>
       <li>Your place is saved, so you can resume any test</li>
       <li>5-month free trial for new members</li>
     </ul>
@@ -918,6 +936,7 @@
             <option>Medical Surgical Nursing</option>
             <option>Pediatric</option>
             <option>Psychiatric Nursing</option>
+            <option>Prioritization, Delegation and Assignment</option>
           </select>
           <label class="adm-label" for="qNewTopicName">Topic name</label>
           <input type="text" id="qNewTopicName" placeholder="e.g. Hematology" required>
@@ -1064,7 +1083,7 @@
   let currentTitle = '';
   let currentCategory = null;
 
-  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing'];
+  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment'];
   const PASS_THRESHOLD = 75; // percent score needed to pass a test
 
   const loginView = document.getElementById('loginView');
@@ -1476,7 +1495,19 @@
     [/hypertens/i, 'heart', 'High blood pressure: risk factors, medications, and lifestyle teaching.'],
     [/cardi|heart/i, 'heart', 'Heart disorders: assessment, treatment, and nursing care.']
   ];
+  // Parts of the prioritization category mix every body system, so they get
+  // their own wording instead of the topic rules above.
+  const PDA_ICONS_ = [
+    [/cancer/i, 'ribbon'], [/respir/i, 'lungs'], [/cardio/i, 'heart'], [/hemat|fluid|immun/i, 'blood'],
+    [/neuro|psych/i, 'brain'], [/visual/i, 'eye'], [/musculo/i, 'spine'], [/gastro/i, 'stomach'],
+    [/diabetes|endocrine/i, 'glucose'], [/renal/i, 'kidney'], [/repro|pregnan|pediatric/i, 'baby'], [/pain/i, 'pills']
+  ];
   function topicLook_(name) {
+    const part = /^Part \d+ (.+)$/.exec(name);
+    if (part) {
+      const icon = PDA_ICONS_.find(r => r[0].test(part[1]));
+      return { icon: TOPIC_ICONS[icon ? icon[1] : 'clip'], desc: 'Who to see first, what to delegate, and whom to assign: ' + part[1].toLowerCase() + '.' };
+    }
     const rule = TOPIC_RULES.find(r => r[0].test(name));
     return {
       icon: TOPIC_ICONS[rule ? rule[1] : 'clip'],
@@ -2168,6 +2199,43 @@
     el.querySelector('button').focus();
   }
 
+  // ---------- Review material ----------
+  // Sections come from the quiz tab's optional "Review" column, one per row.
+  // Plain text: first line is the heading, then "- " bullets, "1. " steps,
+  // "a | b" table rows (first one is the header), "TIP: " callouts, paragraphs.
+  function reviewSection_(text) {
+    const lines = String(text).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const kindOf = (l) => /^- /.test(l) ? 'ul' : /^\d+\. /.test(l) ? 'ol' : l.indexOf(' | ') !== -1 ? 'table' : /^TIP: /.test(l) ? 'tip' : 'p';
+    let html = '<h3>' + esc_(lines.shift()) + '</h3>';
+    while (lines.length) {
+      const kind = kindOf(lines[0]);
+      const group = [];
+      do { group.push(lines.shift()); } while (lines.length && kindOf(lines[0]) === kind);
+      if (kind === 'ul' || kind === 'ol') {
+        html += '<' + kind + '>' + group.map(l => '<li>' + esc_(l.replace(/^(- |\d+\. )/, '')) + '</li>').join('') + '</' + kind + '>';
+      } else if (kind === 'table') {
+        html += '<div class="rv-scroll"><table>' + group.map((l, i) => {
+          const tag = i ? 'td' : 'th';
+          return '<tr>' + l.split(' | ').map(c => '<' + tag + '>' + esc_(c) + '</' + tag + '>').join('') + '</tr>';
+        }).join('') + '</table></div>';
+      } else {
+        html += group.map(l => kind === 'tip'
+          ? '<p class="rv-tip"><b>Remember:</b> ' + esc_(l.slice(5)) + '</p>'
+          : '<p>' + esc_(l) + '</p>').join('');
+      }
+    }
+    return html;
+  }
+
+  function showReviewMaterial_(questions, name, parent) {
+    const sections = questions.map(q => q.review).filter(r => r && r.trim());
+    if (!sections.length) return;
+    const wrap = document.createElement('section');
+    wrap.innerHTML = '<div class="rv-head"><h2>Review material</h2><p>Key points from ' + esc_(name) + ' to study before your next attempt.</p></div>' +
+      sections.map(s => '<article class="rv-card">' + reviewSection_(s) + '</article>').join('');
+    parent.appendChild(wrap);
+  }
+
   function shuffledLetters_(choices) {
     const letters = ['A', 'B', 'C', 'D'].filter(l => choices[l]);
     // Options that refer to other options only make sense in their own order.
@@ -2311,6 +2379,7 @@
         '<div class="pct">' + pct + '% — ' + (displayTitle || title) + '</div>' +
         '<button class="submit retake-btn">Retake Test</button>';
       container.appendChild(banner);
+      showReviewMaterial_(questions, displayTitle || title, container);
       banner.querySelector('.retake-btn').addEventListener('click', () => enterQuiz(setKey, title, displayTitle));
       progressEl.textContent = (passed ? 'Passed' : 'Failed') + ' \u2014 ' + pct + '%';
       document.getElementById('progressFill').style.width = '100%';
@@ -2685,7 +2754,7 @@
     const el = $a('qTopicList');
     el.innerHTML = '';
     let any = false;
-    ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing'].forEach((cat) => {
+    CATEGORY_ORDER.forEach((cat) => {
       const rows = (adminTopics || [])
         .filter((t) => t.category === cat && (!term || t.topic.toLowerCase().indexOf(term) !== -1))
         .sort((a, b) => a.topic.localeCompare(b.topic));

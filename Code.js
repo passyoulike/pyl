@@ -37,10 +37,11 @@ const CATEGORY_PREFIX_MAP = {
   'Basic': 'Medical Surgical Nursing',
   'Med Surg': 'Medical Surgical Nursing',
   'Pediatric': 'Pediatric',
-  'Psychiatric': 'Psychiatric Nursing'
+  'Psychiatric': 'Psychiatric Nursing',
+  'PDA': 'Prioritization, Delegation and Assignment'
 };
 // Display order for the allowed categories.
-const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing'];
+const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment'];
 
 function splitSheetName_(name) {
   const idx = name.indexOf(' - ');
@@ -547,7 +548,7 @@ function adminAddMember(adminToken, fields) {
 
 // ---------- Admin: questions ----------
 const NEW_QUESTION_HEADERS_ = ['Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Correct Answer', 'Rationale'];
-const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg', 'Pediatric': 'Pediatric', 'Psychiatric Nursing': 'Psychiatric' };
+const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg', 'Pediatric': 'Pediatric', 'Psychiatric Nursing': 'Psychiatric', 'Prioritization, Delegation and Assignment': 'PDA' };
 
 function topicSheetNames_() {
   return getQuestionSheetNames_().filter(function (name) {
@@ -1275,6 +1276,7 @@ function deriveColumnLayout_(headerRow) {
     D: find(['choice d', 'd']),
     answer: find(['correct answer', 'answer']),
     rationale: find(['rationale']),
+    review: find(['review']), // optional; one review section per row, shown after the test
     files: find([FILES_HEADER_.toLowerCase()])
   };
 
@@ -1540,6 +1542,7 @@ function getQuestionSet(setKey, studentId) {
       },
       answer: answer,
       rationale: String(row[layout.rationale] || ''),
+      review: layout.review === -1 ? '' : String(row[layout.review] || ''),
       files: layout.files === -1 ? [] : parseFiles_(row[layout.files])
     });
   }
