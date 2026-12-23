@@ -1,7 +1,7 @@
 // Quiz sets are discovered automatically from the spreadsheet's tabs — add a
 // new tab and it appears in the app with no code changes required. Everything
 // except these reserved sheets is treated as a quiz set.
-const RESERVED_SHEETS = ['Members', 'Quiz Results', 'Contact Us', 'Email'];
+const RESERVED_SHEETS = ['Members', 'Quiz Results', 'Contact Us', 'Email', 'Mistake Reports'];
 
 // Non-quiz utility/admin tabs that have accumulated in the spreadsheet (a
 // pivot table, a roster, duplicated backup copies, etc.) — excluded by name
@@ -194,6 +194,7 @@ const API_FUNCTIONS_ = {
   getTestPhotos: getTestPhotos,
   getTestPhoto: getTestPhoto,
   getRationaleFile: getRationaleFile,
+  submitMistakeReport: submitMistakeReport,
   saveResult: saveResult,
   getResultsSummary: getResultsSummary,
   getMaintenanceStatus: getMaintenanceStatus,
@@ -217,7 +218,9 @@ const API_FUNCTIONS_ = {
   adminDeletePhoto: adminDeletePhoto,
   adminSetCoverPhoto: adminSetCoverPhoto,
   adminAddRationaleFile: adminAddRationaleFile,
-  adminDeleteRationaleFile: adminDeleteRationaleFile
+  adminDeleteRationaleFile: adminDeleteRationaleFile,
+  adminListReports: adminListReports,
+  adminSetReportFixed: adminSetReportFixed
 };
 
 function handleApiRequest_(action, argsJson) {
@@ -989,6 +992,127 @@ function adminDeleteRationaleFile(adminToken, sheetName, row, expectedQuestion, 
     const f = findFile_(sheet, id);
     if (f) sheet.deleteRow(f.row);
     return { ok: true };
+  });
+}
+
+// ---------- Mistake reports ----------
+// Students flag a mistake in a question; each report is a row in the "Mistake
+// Reports" tab (created on the first report), an email to the notify list, and
+// an entry in the Admin Panel until it's marked fixed.
+const REPORTS_SHEET_ = 'Mistake Reports';
+const REPORT_HEADERS_ = ['ID', 'Date', 'Status', 'Test', 'Question', 'Marked parts', 'Comment', 'Name', 'Email', 'Student ID'];
+const REPORT_PARTS_ = ['Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Rationale'];
+const REPORTS_PER_HOUR_ = 15;      // per student
+const REPORT_EMAILS_PER_6H_ = 20;  // the daily email allowance is shared with password resets
+
+// Counts uses of a key within a time window; false once the limit is reached.
+function underLimit_(key, limit, seconds) {
+  const cache = CacheService.getScriptCache();
+  const used = Number(cache.get(key) || 0);
+  if (used >= limit) return false;
+  cache.put(key, String(used + 1), seconds);
+  return true;
+}
+
+// A leading apostrophe makes Sheets store the text as typed, so a report can't
+// smuggle in a formula. Sheets doesn't include it when the cell is read back.
+function plainText_(value) {
+  return "'" + value;
+}
+
+function submitMistakeReport(report) {
+  const r = report || {};
+  const text = function (v, max) { return String(v == null ? '' : v).trim().slice(0, max); };
+  const test = String(r.test || '');
+  const question = text(r.question, 3000);
+  const comment = text(r.comment, 2000);
+  const name = text(r.name, 100);
+  const email = text(r.email, 100);
+  const studentId = text(r.studentId, 100);
+  const parts = REPORT_PARTS_.filter(function (p) { return Array.isArray(r.parts) && r.parts.indexOf(p) !== -1; });
+
+  if (!parts.length) throw new Error('Please tick the part that has the mistake.');
+  if (!comment) throw new Error('Please describe what is wrong.');
+  if (!name) throw new Error('Please enter your name.');
+  if (email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) throw new Error('Please check the email address.');
+  if (!question || topicSheetNames_().indexOf(test) === -1) throw new Error('That question could not be found.');
+  if (findMemberRow_(getSheet_('Members'), studentId) === -1) throw new Error('Please log in again to send a report.');
+
+  withLock_(function () {
+    if (!underLimit_('reports_' + studentId.toLowerCase(), REPORTS_PER_HOUR_, 3600)) {
+      throw new Error('You have sent a lot of reports. Please try again in an hour.');
+    }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName(REPORTS_SHEET_);
+    if (!sheet) {
+      sheet = ss.insertSheet(REPORTS_SHEET_, ss.getSheets().length);
+      sheet.getRange(1, 1, 1, REPORT_HEADERS_.length).setValues([REPORT_HEADERS_]).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    }
+    const row = sheet.getLastRow() + 1;
+    if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+    sheet.getRange(row, 1, 1, REPORT_HEADERS_.length).setValues([[
+      'r' + Utilities.getUuid(), new Date(), 'Open', plainText_(test), plainText_(question), parts.join(', '),
+      plainText_(comment), plainText_(name), plainText_(email), plainText_(studentId)
+    ]]);
+  });
+
+  // The report is already saved, so a mail problem mustn't look like a failure.
+  try {
+    if (underLimit_('reportEmails', REPORT_EMAILS_PER_6H_, 21600)) {
+      const mail = {
+        to: getNotifyEmails_(),
+        subject: 'Mistake reported: ' + test,
+        body: 'A student reported a mistake in ' + test + '.\n\n' +
+          'Question: ' + question + '\n\n' +
+          'Marked: ' + parts.join(', ') + '\n' +
+          'What is wrong: ' + comment + '\n\n' +
+          'From: ' + name + (email ? ' (' + email + ')' : '') + '\n\n' +
+          'To correct it, log in as admin and open Admin Panel > Reports.'
+      };
+      if (email) mail.replyTo = email;
+      MailApp.sendEmail(mail);
+    }
+  } catch (err) {
+    console.error('Mistake report email failed: ' + err);
+  }
+  return { ok: true };
+}
+
+// Every open report plus the 30 most recently received fixed ones, newest first.
+function adminListReports(adminToken) {
+  requireAdmin_(adminToken);
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REPORTS_SHEET_);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  let fixed = 0;
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, REPORT_HEADERS_.length).getValues().reverse().filter(function (r) {
+    return r[0] && (r[2] !== 'Fixed' || ++fixed <= 30);
+  }).map(function (r) {
+    const test = String(r[3]);
+    const split = splitSheetName_(test);
+    const date = new Date(r[1]);
+    return {
+      id: String(r[0]),
+      date: isNaN(date.getTime()) ? '' : Utilities.formatDate(date, Session.getScriptTimeZone(), 'MMM d, yyyy h:mm a'),
+      fixed: r[2] === 'Fixed',
+      sheet: test, topic: split.topic, category: resolveCategory_(split.prefix),
+      question: String(r[4]), parts: String(r[5]), comment: String(r[6]), name: String(r[7]), email: String(r[8])
+    };
+  });
+}
+
+function adminSetReportFixed(adminToken, id, fixed) {
+  requireAdmin_(adminToken);
+  return withLock_(function () {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REPORTS_SHEET_);
+    const ids = sheet ? sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues() : [];
+    for (let i = 1; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.getRange(i + 1, 3).setValue(fixed ? 'Fixed' : 'Open');
+        return { ok: true };
+      }
+    }
+    throw new Error('That report no longer exists. Reload the list.');
   });
 }
 

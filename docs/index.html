@@ -437,6 +437,35 @@
   .qf-file { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #e6ece9; font-size: 13.5px; color: var(--text); }
   .qf-file span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+  /* ---------- Report a mistake ---------- */
+  .rep-row { margin-top: 18px; }
+  .rep-btn {
+    display: inline-flex; align-items: center; gap: 9px; background: #fff; color: #4b5162; border: 0; border-radius: 10px;
+    padding: 10px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .rep-btn:hover { color: #1f6feb; }
+  .rep-btn:disabled { color: var(--correct); cursor: default; }
+  .rep-btn svg { width: 18px; height: 18px; fill: currentColor; opacity: 0.65; }
+  .rep-modal { position: fixed; inset: 0; z-index: 40; background: rgba(15,22,40,0.55); overflow-y: auto; padding: 20px 14px; }
+  .rep-form { position: relative; max-width: 520px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 24px 22px; color: #4b5162; font-size: 13.5px; line-height: 1.45; }
+  .rep-form h2 { margin: 0 30px 12px; text-align: center; font-size: 19px; color: #111827; }
+  .rep-form h3 { margin: 14px 0 6px; font-size: 13px; color: #111827; }
+  .rep-form p { margin: 0; }
+  .rep-x { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; background: transparent; border: 0; font-size: 26px; line-height: 1; color: #111827; cursor: pointer; }
+  .rep-tick { display: flex; align-items: center; gap: 12px; padding: 5px 0; cursor: pointer; overflow-wrap: anywhere; }
+  .rep-tick input { -webkit-appearance: auto; appearance: auto; flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: #1f6feb; }
+  .rep-form textarea, .rep-form input[type="text"] { width: 100%; margin-top: 8px; background: #f1f3f8; border: 1px solid transparent; border-radius: 8px; padding: 12px; font-family: inherit; font-size: 16px; }
+  .rep-form textarea { min-height: 80px; }
+  .rep-err { color: var(--incorrect); font-weight: 600; margin-top: 10px !important; }
+  .rep-err:empty { display: none; }
+  .rep-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .rep-actions button { border: 1.5px solid #1f6feb; border-radius: 10px; padding: 13px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: #fff; color: #1f6feb; }
+  .rep-actions button[type="submit"] { background: #1f6feb; color: #fff; }
+  .rep-actions button:disabled { opacity: 0.6; cursor: default; }
+  .rep-text { font-size: 13.5px; color: var(--text); line-height: 1.45; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .admin-card .start.alert { background: var(--incorrect); color: #fff; margin-top: 0; }
+  .admin-card .start.alert:hover { background: #8f1d17; }
+
   /* ---------- Quiz screen (nurse.plus-style) ---------- */
   #quizView { background: #f1f3f8; min-height: 100vh; }
   .qtop { padding: 14px 16px 6px; }
@@ -450,14 +479,26 @@
   .qcount b { color: var(--text); font-size: 18px; }
   .qbar { flex: 1 1 auto; height: 6px; background: #dfe3ee; border-radius: 99px; overflow: hidden; }
   .qbar-fill { height: 100%; width: 0; background: #1f6feb; border-radius: 99px; transition: width .3s ease; }
+  .qmenu { position: relative; flex: 0 0 auto; }
+  .qmenu-btn { width: 40px; height: 38px; display: flex; align-items: center; justify-content: center; background: #fff; color: #4b5162; border: 0; border-radius: 10px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .qmenu-btn:hover, .qmenu-btn[aria-expanded="true"] { color: #1f6feb; }
+  .qmenu-btn svg { width: 20px; height: 20px; fill: currentColor; }
+  .qmenu-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 290px; max-width: calc(100vw - 32px); background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 10px 34px rgba(20,30,60,0.22); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .qmenu-pop[hidden] { display: none; }
+  .qmenu-pop label { display: block; font-size: 14px; font-weight: 600; color: #4b5162; }
+  .fs-name { background: transparent; border: 0; padding: 3px 0; font: inherit; font-size: 12px; font-weight: 700; color: #1f6feb; cursor: pointer; }
+  .fs-slide { flex: 0 0 130px; }
+  .fs-slide input { -webkit-appearance: auto; appearance: auto; display: block; width: 100%; margin: 0; accent-color: #1f6feb; cursor: pointer; }
+  .fs-slide div { display: flex; justify-content: space-between; align-items: baseline; color: #1f6feb; font-weight: 700; font-size: 11px; line-height: 1.2; }
+  .fs-slide div b { font-size: 19px; }
   .qtitle { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 10px 2px 0; }
   #quizView main { margin-top: 12px; padding: 0 16px calc(28px + env(safe-area-inset-bottom)); }
   #quizView .q-card { border-radius: 20px; padding: 24px 20px 14px; box-shadow: 0 2px 10px rgba(20,30,60,0.06); }
-  #quizView .q-text { font-size: 21px; font-weight: 700; line-height: 1.35; margin: 0 0 20px; color: #111827; }
+  #quizView .q-text { font-size: calc(21px * var(--qfs, 1)); font-weight: 700; line-height: 1.35; margin: 0 0 20px; color: #111827; }
   #quizView .choice {
     display: flex; align-items: center; gap: 14px; padding: 13px 8px; margin: 0;
     background: transparent; border: 2px solid transparent; border-radius: 12px;
-    font-size: 16px; line-height: 1.35; color: #111827; cursor: pointer;
+    font-size: calc(16px * var(--qfs, 1)); line-height: 1.35; color: #111827; cursor: pointer;
   }
   #quizView .choice:hover { background: #f4f6fb; }
   .choice .radio {
@@ -469,7 +510,7 @@
   #quizView .choice.correct .radio { background: #1b7a3d; border-color: #1b7a3d; color: #fff; font-size: 15px; }
   #quizView .choice.incorrect { background: #fdecea; border-color: #f0b4af; }
   #quizView .choice.incorrect .radio { background: #b3261e; border-color: #b3261e; color: #fff; font-size: 15px; }
-  #quizView .rationale { margin: 14px 0 8px; border-radius: 12px; font-size: 14.5px; line-height: 1.55; }
+  #quizView .rationale { margin: 14px 0 8px; border-radius: 12px; font-size: calc(14.5px * var(--qfs, 1)); line-height: 1.55; }
   #quizView .submit-bar { margin-top: 6px; padding: 0; background: transparent; text-align: center; }
   #quizView .submit-bar .start {
     width: 100%; background: #1f6feb; color: #fff; border: 0; border-radius: 14px;
@@ -523,9 +564,10 @@
     #quizView main > * { grid-column: 1 / -1; }
     #quizView main > .q-card { grid-column: 1; grid-row: 1; margin: 0; padding: 34px 36px 22px; }
     #quizView main > .submit-bar { grid-column: 1; grid-row: 2; }
+    #quizView main > .rep-row { grid-column: 1; grid-row: 3; }
     #quizView main > .qside { display: block; grid-column: 2; grid-row: 1 / span 2; }
-    #quizView .q-text { font-size: 28px; }
-    #quizView .choice { font-size: 17px; }
+    #quizView .q-text { font-size: calc(28px * var(--qfs, 1)); }
+    #quizView .choice { font-size: calc(17px * var(--qfs, 1)); }
     #quizView .submit-bar .start { max-width: 320px; }
     .qside { background: var(--card); border-radius: 20px; padding: 22px; box-shadow: 0 2px 10px rgba(20,30,60,0.06); }
     .qside h3 { margin: 0 0 14px; font-size: 15px; color: var(--text); }
@@ -780,6 +822,13 @@
       <button class="qback" id="backBtn" type="button">&lsaquo; All tests</button>
       <div class="qcount" id="progressLabel"></div>
       <div class="qbar"><div class="qbar-fill" id="progressFill"></div></div>
+      <div class="qmenu" id="qMenu">
+        <button type="button" class="qmenu-btn" id="qMenuBtn" aria-label="Display options" aria-expanded="false" aria-controls="qMenuPop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
+        <div class="qmenu-pop" id="qMenuPop" hidden>
+          <div><label for="fontSize">Font size</label><button type="button" class="fs-name" id="fontName" title="Back to default size">Default</button></div>
+          <div class="fs-slide"><input type="range" id="fontSize" min="0" max="4" step="1" value="1"><div aria-hidden="true"><span>A</span><b>A</b></div></div>
+        </div>
+      </div>
     </div>
     <div class="qtitle" id="testTitle">Passyoulike Test</div>
   </div>
@@ -800,6 +849,7 @@
     <div class="auth-tabs" style="margin-top:0;">
       <button type="button" class="auth-tab active" id="adminTabMembers">Members</button>
       <button type="button" class="auth-tab" id="adminTabQuestions">Questions</button>
+      <button type="button" class="auth-tab" id="adminTabReports">Reports</button>
     </div>
     <div id="adminMsg" class="adm-msg"></div>
 
@@ -846,6 +896,12 @@
       </form>
       <p class="adm-count" id="memCount"></p>
       <div id="memList"><div class="loading">Loading members...</div></div>
+    </div>
+
+    <!-- ---- Mistake reports ---- -->
+    <div id="adminReportsPanel" class="auth-panel">
+      <p class="adm-count">Mistakes reported by students. Correct the question, then mark the report as fixed.</p>
+      <div id="repList"><div class="loading">Loading reports...</div></div>
     </div>
 
     <!-- ---- Questions ---- -->
@@ -951,9 +1007,9 @@
   // withSuccessHandler/withFailureHandler/<fnName>(...) chain so none of the
   // call sites below needed to change.
   const API_BASE = 'https://script.google.com/macros/s/AKfycbyEwhM7UM-dZVi4P_UtLGPBohGTxoSU-S5sIXoxVIlaTTMWqcprN4hJK6dJ-ejwPhG2/exec';
-  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'getTestThumbs', 'getTestPhotos', 'getTestPhoto', 'getRationaleFile', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic', 'adminAddPhoto', 'adminDeletePhoto', 'adminSetCoverPhoto', 'adminAddRationaleFile', 'adminDeleteRationaleFile'];
+  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'getTestThumbs', 'getTestPhotos', 'getTestPhoto', 'getRationaleFile', 'submitMistakeReport', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic', 'adminAddPhoto', 'adminDeletePhoto', 'adminSetCoverPhoto', 'adminAddRationaleFile', 'adminDeleteRationaleFile', 'adminListReports', 'adminSetReportFixed'];
   // Too big to fit in a web address, so these go in the request body instead.
-  const API_POST_METHODS = ['adminAddPhoto', 'adminAddRationaleFile'];
+  const API_POST_METHODS = ['submitMistakeReport', 'adminAddPhoto', 'adminAddRationaleFile'];
 
   function makeApiRunner_() {
     let successFn = null;
@@ -1485,6 +1541,19 @@
           panelCard.querySelector('.start').addEventListener('click', enterAdmin);
           adminSlot.insertBefore(panelCard, adminSlot.firstChild);
 
+          // Alert on the Admin Panel card while any mistake report is open.
+          adminCall_('adminListReports').then((list) => {
+            adminReports = list;
+            paintReportCount_();
+            const open = list.filter((r) => !r.fixed).length;
+            if (!open) return;
+            const alertBtn = document.createElement('button');
+            alertBtn.className = 'start alert';
+            alertBtn.textContent = open + ' mistake report' + (open === 1 ? '' : 's') + ' to check';
+            alertBtn.addEventListener('click', () => { enterAdmin(); switchAdminTab_('reports'); });
+            panelCard.appendChild(alertBtn);
+          }).catch(() => {});
+
 
           const maintenanceCard = document.createElement('div');
           maintenanceCard.className = 'test-card admin-card';
@@ -1898,6 +1967,113 @@
     loadNext();
   }
 
+  // ---------- Quiz font size ----------
+  // Remembered in this browser, so it stays the same for every test.
+  const FONT_SIZES = [['Small', 0.85], ['Default', 1], ['Large', 1.15], ['Larger', 1.3], ['Largest', 1.5]];
+  const fontSlider = document.getElementById('fontSize');
+  const qMenuBtn = document.getElementById('qMenuBtn');
+  const qMenuPop = document.getElementById('qMenuPop');
+
+  function setFontSize_(step) {
+    const size = FONT_SIZES[step] || FONT_SIZES[1];
+    fontSlider.value = FONT_SIZES.indexOf(size);
+    fontSlider.setAttribute('aria-valuetext', size[0]);
+    document.getElementById('fontName').textContent = size[0];
+    quizView.style.setProperty('--qfs', size[1]);
+    try { localStorage.setItem('npq_font_size', String(FONT_SIZES.indexOf(size))); } catch (e) { /* just not remembered */ }
+  }
+  let savedFont = null;
+  try { savedFont = localStorage.getItem('npq_font_size'); } catch (e) { /* use the default */ }
+  setFontSize_(savedFont === null ? 1 : Number(savedFont));
+
+  function toggleQMenu_(open) {
+    qMenuPop.hidden = !open;
+    qMenuBtn.setAttribute('aria-expanded', String(open));
+  }
+  fontSlider.addEventListener('input', () => setFontSize_(Number(fontSlider.value)));
+  document.getElementById('fontName').addEventListener('click', () => setFontSize_(1));
+  qMenuBtn.addEventListener('click', () => toggleQMenu_(qMenuPop.hidden));
+  document.addEventListener('click', (e) => {
+    if (!qMenuPop.hidden && !document.getElementById('qMenu').contains(e.target)) toggleQMenu_(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !qMenuPop.hidden) { toggleQMenu_(false); qMenuBtn.focus(); }
+  });
+
+  // ---------- Report a mistake ----------
+  // The rationale is only listed once the question is answered, because it
+  // gives the answer away.
+  function openReport_(q, setKey, answered, onSent) {
+    const back = document.activeElement;
+    const el = document.createElement('div');
+    el.className = 'rep-modal';
+    const tick = (part, text) => '<label class="rep-tick"><input type="checkbox" value="' + part + '"><span>' + esc_(text) + '</span></label>';
+    el.innerHTML =
+      '<form class="rep-form" role="dialog" aria-modal="true" aria-labelledby="repTitle" novalidate>' +
+        '<button type="button" class="rep-x" aria-label="Close">&times;</button>' +
+        '<h2 id="repTitle">Report a mistake in this question</h2>' +
+        '<p>Tick the part with the mistake or typo and tell us what is wrong. Please read the question again first and check for words like "NOT" and "EXCEPT". Thank you for your help!</p>' +
+        '<h3>Question:</h3>' + tick('Question', q.question) +
+        '<h3>Answers:</h3>' + ['A', 'B', 'C', 'D'].filter((k) => q.choices[k]).map((k) => tick('Choice ' + k, k + '. ' + q.choices[k])).join('') +
+        (answered && q.rationale ? '<h3>Rationale:</h3>' + tick('Rationale', q.rationale) : '') +
+        '<h3>What is wrong with the part you ticked?</h3>' +
+        '<textarea maxlength="2000" aria-label="What is wrong"></textarea>' +
+        '<input type="text" name="name" maxlength="100" placeholder="Enter your name" aria-label="Your name">' +
+        '<input type="text" name="email" maxlength="100" inputmode="email" placeholder="Enter your e-mail address (optional)" aria-label="Your e-mail address">' +
+        '<p class="rep-err" role="alert"></p>' +
+        '<div class="rep-actions"><button type="button">Cancel</button><button type="submit">Send</button></div>' +
+      '</form>';
+    const form = el.querySelector('form');
+    const nameEl = form.querySelector('[name="name"]');
+    const emailEl = form.querySelector('[name="email"]');
+    const errEl = form.querySelector('.rep-err');
+    const send = form.querySelector('[type="submit"]');
+    nameEl.value = student.name || '';
+    emailEl.value = String(student.id).indexOf('@') !== -1 ? student.id : '';
+
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = '';
+      el.remove();
+      if (back && back.focus) back.focus();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab') return;
+      const stops = form.querySelectorAll('button:not(:disabled), input, textarea'); // keep Tab inside the form
+      const first = stops[0], last = stops[stops.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    form.querySelector('.rep-x').addEventListener('click', close);
+    form.querySelector('.rep-actions button').addEventListener('click', close);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const parts = Array.from(form.querySelectorAll('.rep-tick input:checked')).map((c) => c.value);
+      const comment = form.querySelector('textarea').value.trim();
+      errEl.textContent = !parts.length ? 'Please tick the part that has the mistake.'
+        : !comment ? 'Please describe what is wrong.'
+        : !nameEl.value.trim() ? 'Please enter your name.' : '';
+      if (errEl.textContent) return;
+      send.disabled = true;
+      send.textContent = 'Sending...';
+      callServer_('submitMistakeReport', {
+        test: setKey, question: q.question, parts: parts, comment: comment,
+        name: nameEl.value, email: emailEl.value, studentId: student.id
+      }).then(() => { onSent(); if (el.isConnected) close(); }).catch((err) => {
+        send.disabled = false;
+        send.textContent = 'Send';
+        errEl.textContent = String((err && err.message) || 'Could not send. Please try again.').replace(/^(Error|Exception):\s*/, '');
+      });
+    });
+
+    document.body.style.overflow = 'hidden';
+    document.body.appendChild(el);
+    form.querySelector('.rep-tick input').focus();
+  }
+
   // ---------- Rationale files ----------
   // Shown under the rationale once a question is answered. Photos load by
   // themselves; a PDF is only downloaded when it's tapped.
@@ -2088,6 +2264,16 @@
 
       container.appendChild(card);
       container.appendChild(navBar);
+
+      const repRow = document.createElement('div');
+      repRow.className = 'rep-row';
+      repRow.innerHTML = '<button type="button" class="rep-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h2v1h7l1 2h7v11h-8l-1-2H6v8H4z"/></svg><span>Report a mistake</span></button>';
+      const repBtn = repRow.querySelector('button');
+      repBtn.addEventListener('click', () => openReport_(q, setKey, answered, () => {
+        repBtn.disabled = true;
+        repBtn.querySelector('span').textContent = 'Reported. Thank you!';
+      }));
+      container.appendChild(repRow);
       container.appendChild(side);
       progressEl.innerHTML = '<b>' + (currentIndex + 1) + '</b>/' + questions.length;
       document.getElementById('progressFill').style.width = Math.round(((currentIndex + 1) / questions.length) * 100) + '%';
@@ -2128,6 +2314,7 @@
   document.addEventListener('keydown', (e) => {
     if (!document.getElementById('quizView').classList.contains('active')) return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (document.querySelector('.rep-modal, .zoomer')) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
     const key = e.key.toUpperCase();
     if (/^[ABCD]$/.test(key)) {
@@ -2190,7 +2377,8 @@
 
   const adminTabs = {
     members: { tab: $a('adminTabMembers'), panel: $a('adminMembersPanel') },
-    questions: { tab: $a('adminTabQuestions'), panel: $a('adminQuestionsPanel') }
+    questions: { tab: $a('adminTabQuestions'), panel: $a('adminQuestionsPanel') },
+    reports: { tab: $a('adminTabReports'), panel: $a('adminReportsPanel') }
   };
   let adminTopics = null;
 
@@ -2201,9 +2389,11 @@
     });
     adminMsgEl.classList.remove('show');
     if (name === 'questions' && adminTopics === null) loadTopics_();
+    if (name === 'reports') loadReports_();
   }
   adminTabs.members.tab.addEventListener('click', () => switchAdminTab_('members'));
   adminTabs.questions.tab.addEventListener('click', () => switchAdminTab_('questions'));
+  adminTabs.reports.tab.addEventListener('click', () => switchAdminTab_('reports'));
 
   function enterAdmin() {
     showView(adminView);
@@ -2376,6 +2566,83 @@
     }).catch((err) => { btn.disabled = false; adminErr_(err); });
   });
 
+  // ----- Mistake reports (admin) -----
+  let adminReports = [];
+  let questionToOpen = null; // question text to open for editing once its test has loaded
+
+  function loadReports_() {
+    $a('repList').innerHTML = '<div class="loading">Loading reports...</div>';
+    adminCall_('adminListReports').then((list) => {
+      adminReports = list;
+      renderReports_();
+    }).catch((err) => {
+      $a('repList').innerHTML = '';
+      adminErr_(err);
+    });
+  }
+
+  function paintReportCount_() {
+    const open = adminReports.filter((r) => !r.fixed).length;
+    adminTabs.reports.tab.textContent = 'Reports' + (open ? ' (' + open + ')' : '');
+  }
+
+  function renderReports_() {
+    paintReportCount_();
+    const el = $a('repList');
+    el.innerHTML = '';
+    if (!adminReports.length) {
+      el.innerHTML = '<p style="text-align:center;color:#6b7a76;">No mistakes reported yet.</p>';
+      return;
+    }
+    [['To correct', false], ['Fixed', true]].forEach((group) => {
+      const rows = adminReports.filter((r) => r.fixed === group[1]);
+      if (!rows.length) return;
+      const h = document.createElement('div');
+      h.className = 'adm-cat';
+      h.textContent = group[0] + ' (' + rows.length + ')';
+      el.appendChild(h);
+      rows.forEach((r) => {
+        const card = document.createElement('div');
+        card.className = 'adm-item';
+        card.innerHTML =
+          '<div class="adm-row"><div style="min-width:0;">' +
+            '<div class="adm-name">' + esc_(r.topic) + '</div>' +
+            '<div class="adm-sub">' + esc_(r.date) + ' · ' + esc_(r.name) + (r.email ? ' · ' + esc_(r.email) : '') + '</div>' +
+          '</div><span class="pill ' + (r.fixed ? 'ok' : 'bad') + '">' + (r.fixed ? 'Fixed' : 'Open') + '</span></div>' +
+          '<div class="adm-qtext">' + esc_(r.question) + '</div>' +
+          '<div class="rep-text"><strong>Mistake in:</strong> ' + esc_(r.parts) + '\n<strong>Comment:</strong> ' + esc_(r.comment) + '</div>' +
+          '<div class="adm-actions">' +
+            (r.fixed ? '' : '<button type="button" class="mini-btn primary" data-act="edit">Edit question</button>') +
+            '<button type="button" class="mini-btn" data-act="fixed">' + (r.fixed ? 'Reopen' : 'Mark as fixed') + '</button>' +
+          '</div>';
+        const edit = card.querySelector('[data-act="edit"]');
+        if (edit) edit.addEventListener('click', () => {
+          switchAdminTab_('questions');
+          openTopic_({ sheet: r.sheet, topic: r.topic, category: r.category });
+          questionToOpen = r.question;
+        });
+        const btn = card.querySelector('[data-act="fixed"]');
+        btn.addEventListener('click', () => {
+          btn.disabled = true;
+          adminCall_('adminSetReportFixed', r.id, !r.fixed).then(() => {
+            r.fixed = !r.fixed;
+            renderReports_();
+          }).catch((err) => { btn.disabled = false; adminErr_(err); });
+        });
+        el.appendChild(card);
+      });
+    });
+  }
+
+  function openReportedQuestion_() {
+    const text = questionToOpen;
+    questionToOpen = null;
+    if (text === null) return;
+    const q = adminQuestions.find((x) => x.question.trim().slice(0, 3000) === text.trim());
+    if (q) openQForm_(q);
+    else adminMsg_('This question was changed or deleted after it was reported. Search for it in the list below.', 'err');
+  }
+
   // ----- Questions -----
   let currentTopic = null;     // { sheet, topic, category }
   let adminQuestions = [];
@@ -2453,6 +2720,7 @@
   });
 
   function openTopic_(t) {
+    questionToOpen = null;
     currentTopic = t;
     $a('qTopicView').style.display = 'none';
     $a('qEditorView').style.display = '';
@@ -2478,6 +2746,7 @@
       qs.forEach((q, i) => { q.n = i + 1; });
       adminQuestions = qs;
       renderQuestions_();
+      openReportedQuestion_();
     }).catch((err) => {
       $a('qList').innerHTML = '';
       adminErr_(err);
