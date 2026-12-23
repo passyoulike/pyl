@@ -2015,7 +2015,7 @@
         '<h2 id="repTitle">Report a mistake in this question</h2>' +
         '<p>Tick the part with the mistake or typo and tell us what is wrong. Please read the question again first and check for words like "NOT" and "EXCEPT". Thank you for your help!</p>' +
         '<h3>Question:</h3>' + tick('Question', q.question) +
-        '<h3>Answers:</h3>' + ['A', 'B', 'C', 'D'].filter((k) => q.choices[k]).map((k) => tick('Choice ' + k, k + '. ' + q.choices[k])).join('') +
+        '<h3>Answers:</h3>' + (q._order || ['A', 'B', 'C', 'D'].filter((k) => q.choices[k])).map((k, i) => tick('Choice ' + k, 'ABCD'[i] + '. ' + q.choices[k])).join('') +
         (answered && q.rationale ? '<h3>Rationale:</h3>' + tick('Rationale', q.rationale) : '') +
         '<h3>What is wrong with the part you ticked?</h3>' +
         '<textarea maxlength="2000" aria-label="What is wrong"></textarea>' +
@@ -2168,6 +2168,18 @@
     el.querySelector('button').focus();
   }
 
+  function shuffledLetters_(choices) {
+    const letters = ['A', 'B', 'C', 'D'].filter(l => choices[l]);
+    // Options that refer to other options only make sense in their own order.
+    const positional = /of the above|of these|\bboth [A-D]\b|\b[A-D] and [A-D]\b/;
+    if (letters.some(l => positional.test(choices[l]))) return letters;
+    for (let i = letters.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [letters[i], letters[j]] = [letters[j], letters[i]];
+    }
+    return letters;
+  }
+
   function renderQuiz(questions, title, displayTitle, setKey, startIndex, startScore) {
     const container = document.getElementById('quizContainer');
     const progressEl = document.getElementById('progressLabel');
@@ -2188,13 +2200,18 @@
       card.appendChild(text);
 
       const choiceEls = [];
-      ['A', 'B', 'C', 'D'].forEach(letter => {
+      // Choices are shuffled every time a question is shown, so the right
+      // answer can't be guessed from its position. data-letter keeps the
+      // sheet's letter (used for scoring); data-show is what's on screen.
+      q._order = shuffledLetters_(q.choices); // the report dialog lists them the same way
+      q._order.forEach((letter, pos) => {
         const choiceText = q.choices[letter];
-        if (!choiceText) return;
+        const shown = 'ABCD'[pos];
         const wrap = document.createElement('div');
         wrap.className = 'choice';
         wrap.dataset.letter = letter;
-        wrap.innerHTML = '<span class="radio">' + letter + '</span><span class="ctext"></span>';
+        wrap.dataset.show = shown;
+        wrap.innerHTML = '<span class="radio">' + shown + '</span><span class="ctext"></span>';
         wrap.querySelector('.ctext').textContent = choiceText;
         card.appendChild(wrap);
         choiceEls.push(wrap);
@@ -2319,7 +2336,7 @@
     if (e.target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
     const key = e.key.toUpperCase();
     if (/^[ABCD]$/.test(key)) {
-      const choice = document.querySelector('#quizContainer .choice[data-letter="' + key + '"]');
+      const choice = document.querySelector('#quizContainer .choice[data-show="' + key + '"]');
       if (choice) choice.click();
     } else if (e.key === 'Enter') {
       const next = document.querySelector('#quizContainer .submit-bar .start');
