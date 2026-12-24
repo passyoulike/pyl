@@ -232,10 +232,7 @@
   .r-notes { margin: 12px 0 0 !important; padding: 14px 16px !important; box-shadow: none !important; }
   #quizView .r-notes h3 { font-size: 1em; margin: 0 0 8px; }
   #quizView .r-notes p, #quizView .r-notes li, #quizView .r-notes table { font-size: 0.95em; }
-  /* ---------- Review material (shown after the test) ---------- */
-  .rv-head { margin: 26px 0 14px; }
-  .rv-head h2 { font-size: 20px; margin: 0 0 4px; color: var(--text); }
-  .rv-head p { font-size: 13.5px; margin: 0; color: var(--muted); line-height: 1.5; }
+  /* ---------- Notes format (shown under each rationale) ---------- */
   .rv-card { background: var(--card); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.05); }
   .rv-card h3 { font-size: 16px; margin: 0 0 10px; color: var(--primary); }
   .rv-card p, .rv-card li { font-size: 14px; line-height: 1.55; color: var(--text); }
@@ -2229,12 +2226,11 @@
     el.querySelector('button').focus();
   }
 
-  // ---------- Review material ----------
-  // Sections come from the quiz tab's optional "Review" column, one per row.
+  // ---------- Notes under each rationale ----------
   // Plain text: first line is the heading, then "- " bullets, "1. " steps,
   // "a | b" table rows (first one is the header), "TIP: " callouts, paragraphs.
   // A line holding just "Notes:" splits a rationale from its study notes, which
-  // are shown right under it. The notes use the review material's line format.
+  // are shown right under it. The notes use the line format above.
   function rationaleHtml_(text) {
     const parts = String(text || '').replace(/\r/g, '').split(/\n\s*Notes:[ \t]*\n/);
     const notes = parts.slice(1).join('\n').trim();
@@ -2263,15 +2259,6 @@
       }
     }
     return html;
-  }
-
-  function showReviewMaterial_(questions, name, parent) {
-    const sections = questions.map(q => q.review).filter(r => r && r.trim());
-    if (!sections.length) return;
-    const wrap = document.createElement('section');
-    wrap.innerHTML = '<div class="rv-head"><h2>Review material</h2><p>Key points from ' + esc_(name) + ' to study before your next attempt.</p></div>' +
-      sections.map(s => '<article class="rv-card">' + reviewSection_(s) + '</article>').join('');
-    parent.appendChild(wrap);
   }
 
   function shuffledLetters_(choices) {
@@ -2417,7 +2404,6 @@
         '<div class="pct">' + pct + '% — ' + (displayTitle || title) + '</div>' +
         '<button class="submit retake-btn">Retake Test</button>';
       container.appendChild(banner);
-      showReviewMaterial_(questions, displayTitle || title, container);
       banner.querySelector('.retake-btn').addEventListener('click', () => enterQuiz(setKey, title, displayTitle));
       progressEl.textContent = (passed ? 'Passed' : 'Failed') + ' \u2014 ' + pct + '%';
       document.getElementById('progressFill').style.width = '100%';

@@ -1277,7 +1277,6 @@ function deriveColumnLayout_(headerRow) {
     D: find(['choice d', 'd']),
     answer: find(['correct answer', 'answer']),
     rationale: find(['rationale']),
-    review: find(['review']), // optional; one review section per row, shown after the test
     files: find([FILES_HEADER_.toLowerCase()])
   };
 
@@ -1543,7 +1542,6 @@ function getQuestionSet(setKey, studentId) {
       },
       answer: answer,
       rationale: String(row[layout.rationale] || ''),
-      review: layout.review === -1 ? '' : String(row[layout.review] || ''),
       files: layout.files === -1 ? [] : parseFiles_(row[layout.files])
     });
   }
