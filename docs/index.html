@@ -229,6 +229,9 @@
   }
   .rationale.show { display: block; }
   .rationale strong { color: var(--text); }
+  .r-notes { margin: 12px 0 0 !important; padding: 14px 16px !important; box-shadow: none !important; }
+  #quizView .r-notes h3 { font-size: 1em; margin: 0 0 8px; }
+  #quizView .r-notes p, #quizView .r-notes li, #quizView .r-notes table { font-size: 0.95em; }
   /* ---------- Review material (shown after the test) ---------- */
   .rv-head { margin: 26px 0 14px; }
   .rv-head h2 { font-size: 20px; margin: 0 0 4px; color: var(--text); }
@@ -650,6 +653,7 @@
       <li>A rationale after every question</li>
       <li>Maternal &amp; Child, Medical Surgical, Pediatric, and Psychiatric Nursing</li>
       <li>Prioritization, Delegation and Assignment</li>
+      <li>Comprehensive review with notes on every rationale</li>
       <li>Your place is saved, so you can resume any test</li>
       <li>5-month free trial for new members</li>
     </ul>
@@ -937,6 +941,7 @@
             <option>Pediatric</option>
             <option>Psychiatric Nursing</option>
             <option>Prioritization, Delegation and Assignment</option>
+            <option>Comprehensive</option>
           </select>
           <label class="adm-label" for="qNewTopicName">Topic name</label>
           <input type="text" id="qNewTopicName" placeholder="e.g. Hematology" required>
@@ -1083,7 +1088,7 @@
   let currentTitle = '';
   let currentCategory = null;
 
-  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment'];
+  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive'];
   const PASS_THRESHOLD = 75; // percent score needed to pass a test
 
   const loginView = document.getElementById('loginView');
@@ -1502,7 +1507,32 @@
     [/neuro|psych/i, 'brain'], [/visual/i, 'eye'], [/musculo/i, 'spine'], [/gastro/i, 'stomach'],
     [/diabetes|endocrine/i, 'glucose'], [/renal/i, 'kidney'], [/repro|pregnan|pediatric/i, 'baby'], [/pain/i, 'pills']
   ];
+  // Topics of the comprehensive category, by exact name.
+  const COMPREHENSIVE_LOOK_ = {
+    'Professional Standards': ['clip', 'Ethics, legal issues, delegation, and emergency response.'],
+    'Foundations of Care': ['calc', 'Fluids, acid-base, safety, calculations, and perioperative care.'],
+    'Growth and Development': ['baby', 'Milestones, play, and care from infancy to old age.'],
+    'Maternity Nursing': ['baby', 'Pregnancy, labor, postpartum, and newborn care.'],
+    'Pediatric Nursing': ['baby', 'Common childhood illnesses: key signs and nursing priorities.'],
+    'Adult Integumentary Problems': ['clip', 'Burns, wounds, skin cancer, and skin medications.'],
+    'Adult Oncology and Hematology': ['ribbon', 'Cancer care, anemia, transfusion, and chemotherapy safety.'],
+    'Adult Endocrine Problems': ['glucose', 'Diabetes, thyroid, adrenal, and pituitary disorders.'],
+    'Adult Gastrointestinal Problems': ['stomach', 'Ulcer, liver, pancreas, and ostomy care.'],
+    'Adult Respiratory Problems': ['lungs', 'Airway, chest tubes, ventilators, and lung disease.'],
+    'Adult Cardiovascular Problems': ['heart', 'Heart attack, heart failure, rhythms, and heart medications.'],
+    'Adult Renal and Urinary Problems': ['kidney', 'Dialysis, kidney injury, stones, and transplant care.'],
+    'Adult Eye and Ear Problems': ['eye', 'Glaucoma, cataract, eye drops, and hearing loss.'],
+    'Adult Neurological Problems': ['brain', 'Stroke, seizures, spinal injury, and brain pressure.'],
+    'Adult Musculoskeletal Problems': ['spine', 'Fractures, casts, traction, joints, and mobility aids.'],
+    'Adult Immune Problems': ['blood', 'Allergy, HIV, lupus, and transplant medications.'],
+    'Mental Health Problems': ['brain', 'Therapeutic communication, safety, and psychiatric medications.'],
+    'Complex Care': ['heart', 'Shock, sepsis, ventilators, and critical care emergencies.']
+  };
   function topicLook_(name) {
+    if (Object.prototype.hasOwnProperty.call(COMPREHENSIVE_LOOK_, name)) {
+      const look = COMPREHENSIVE_LOOK_[name];
+      return { icon: TOPIC_ICONS[look[0]], desc: look[1] };
+    }
     const part = /^Part \d+ (.+)$/.exec(name);
     if (part) {
       const icon = PDA_ICONS_.find(r => r[0].test(part[1]));
@@ -2203,6 +2233,14 @@
   // Sections come from the quiz tab's optional "Review" column, one per row.
   // Plain text: first line is the heading, then "- " bullets, "1. " steps,
   // "a | b" table rows (first one is the header), "TIP: " callouts, paragraphs.
+  // A line holding just "Notes:" splits a rationale from its study notes, which
+  // are shown right under it. The notes use the review material's line format.
+  function rationaleHtml_(text) {
+    const parts = String(text || '').replace(/\r/g, '').split(/\n\s*Notes:[ \t]*\n/);
+    const notes = parts.slice(1).join('\n').trim();
+    return '<strong>Rationale:</strong> ' + esc_(parts[0].trim()) +
+      (notes ? '<div class="rv-card r-notes">' + reviewSection_('Notes\n' + notes) + '</div>' : '');
+  }
   function reviewSection_(text) {
     const lines = String(text).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const kindOf = (l) => /^- /.test(l) ? 'ul' : /^\d+\. /.test(l) ? 'ol' : l.indexOf(' | ') !== -1 ? 'table' : /^TIP: /.test(l) ? 'tip' : 'p';
@@ -2287,7 +2325,7 @@
 
       const rationale = document.createElement('div');
       rationale.className = 'rationale';
-      rationale.innerHTML = '<strong>Rationale:</strong> ' + esc_(q.rationale);
+      rationale.innerHTML = rationaleHtml_(q.rationale);
       card.appendChild(rationale);
 
       const navBar = document.createElement('div');
