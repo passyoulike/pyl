@@ -629,6 +629,37 @@
     .login-pitch { display: block; margin: auto 0; max-width: 440px; }
     #loginView .card { flex: 0 0 auto; margin: auto; max-width: 368px; }
   }
+
+  /* ---------- Fit any screen size ---------- */
+  /* Long words and links wrap instead of running off the card. */
+  #appRoot { overflow-wrap: break-word; }
+  #quizView .q-card, #quizView .choice, #quizView .rationale { overflow-wrap: anywhere; }
+  #quizView .choice .ctext { min-width: 0; }
+  #appRoot img { max-width: 100%; }
+
+  /* Tablets and half-width windows: use more of the screen than a phone column. */
+  @media (min-width: 700px) and (max-width: 899px) {
+    :root { --app-width: 680px; }
+    .sec-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sec-list.collapsed .tcard:nth-child(n+4) { display: none; }
+    .sec-list.collapsed ~ .sec-more.fits-phone:not([hidden]) { display: block; }
+  }
+  /* Phones */
+  @media (max-width: 480px) {
+    #quizView .q-text { font-size: calc(18.5px * var(--qfs, 1)); }
+    #quizView .q-card { padding: 20px 16px 12px; }
+    #quizView main { padding-left: 12px; padding-right: 12px; }
+    .tbadge, .tadd, .pill { font-size: 12px; }
+    .done-badge, #backToLoginFromForgot { font-size: 12.5px; }
+    .welcome { margin-bottom: 18px; }
+    #adminSlot .test-card { padding: 14px 16px; gap: 8px; margin-bottom: 10px; }
+    #adminSlot .test-card .meta, #adminSlot .test-card p { display: none; }
+  }
+  /* Very small phones */
+  @media (max-width: 359px) {
+    main { padding-left: 14px; padding-right: 14px; }
+    .sec-list { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
 </head>
 <body>
