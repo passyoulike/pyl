@@ -673,6 +673,15 @@
     main { padding-left: 14px; padding-right: 14px; }
     .sec-list { grid-template-columns: minmax(0, 1fr); }
   }
+
+  /* ---------- Retake my mistakes ---------- */
+  .miss-wrap { text-align: center; margin: -12px 0 26px; }
+  .miss-btn {
+    width: 100%; max-width: 480px; background: #fff; color: #b3261e; border: 2px solid #f0b4af; border-radius: 14px;
+    padding: 13px 18px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .miss-btn:hover { background: #fdecea; }
+  .result-banner .miss-btn { display: block; margin: 12px auto 0; }
 </style>
 </head>
 <body>
@@ -853,6 +862,7 @@
     <div id="trialBannerDash"></div>
     <div id="adminSlot"></div>
     <div class="next-wrap" id="nextWrap" style="display:none;"></div>
+    <div class="miss-wrap" id="missWrap" style="display:none;"></div>
     <input type="text" id="dashSearch" class="search-box dash-search" placeholder="Search all tests...">
     <div class="path" id="categoryGrid">
       <div class="loading">Loading categories... Please wait (up to 5 minutes based on your internet speed).</div>
@@ -1610,6 +1620,7 @@
     renderTrialBanner('trialBannerDash');
     currentCategory = null;
     showView(dashboardView);
+    renderMissedButton_();
 
     // Only fetches category names/counts, not each category's full test list —
     // scanning every quiz sheet up front (40+ tabs) was the main reason the
@@ -1984,6 +1995,96 @@
   // ---------- Quiz ----------
   let testThumbs = null; // { tab name: { thumb, count } }, null until loaded
   let quizOpenId = 0;    // so a slow reply for a test the student left is ignored
+
+  // ---------- Retake my mistakes ----------
+  // Questions answered wrong are remembered in this browser, per student. One
+  // leaves the list as soon as it's answered right, here or in a normal test.
+  const REVIEW_KEY_ = '__mistakes';
+  const REVIEW_ROUND_ = 20;
+
+  function missedKey_() { return 'npq_missed_' + student.id; }
+
+  function getMissed_() {
+    try { return JSON.parse(localStorage.getItem(missedKey_())) || {}; } catch (e) { return {}; }
+  }
+
+  function setMissed_(all) {
+    try { localStorage.setItem(missedKey_(), JSON.stringify(all)); } catch (e) { /* storage full or off */ }
+  }
+
+  function noteAnswer_(setKey, question, right) {
+    const all = getMissed_();
+    const list = (all[setKey] || []).filter((t) => t !== question);
+    if (!right) list.push(question);
+    if (list.length) all[setKey] = list; else delete all[setKey];
+    setMissed_(all);
+  }
+
+  function missedCount_(setKey) {
+    const all = getMissed_();
+    if (setKey) return (all[setKey] || []).length;
+    return Object.keys(all).reduce((n, k) => n + all[k].length, 0);
+  }
+
+  function renderMissedButton_() {
+    const wrap = document.getElementById('missWrap');
+    const n = missedCount_();
+    wrap.style.display = n ? 'block' : 'none';
+    wrap.innerHTML = n ? '<button type="button" class="miss-btn">&#8635; Retake my mistakes (' + n + ')</button>' : '';
+    if (n) wrap.querySelector('button').addEventListener('click', () => enterReview_());
+  }
+
+  // A round of missed questions, from one test or (no onlySet) from all of them.
+  function enterReview_(onlySet) {
+    const openId = ++quizOpenId;
+    const stale = () => openId !== quizOpenId || !quizView.classList.contains('active');
+    currentSetKey = REVIEW_KEY_;
+    currentTitle = 'My mistakes';
+    document.getElementById('testTitle').textContent = 'My mistakes';
+    document.getElementById('progressLabel').textContent = '';
+    document.getElementById('progressFill').style.width = '0';
+    const container = document.getElementById('quizContainer');
+    container.innerHTML = '<div class="loading">Loading your questions...</div>';
+    renderTrialBanner('trialBannerQuiz');
+    showView(quizView);
+    window.scrollTo(0, 0);
+
+    const all = getMissed_();
+    const picked = [];
+    let room = REVIEW_ROUND_;
+    (onlySet ? [onlySet] : Object.keys(all)).forEach((set) => {
+      if (room <= 0 || !all[set]) return;
+      const wanted = all[set].slice(0, room);
+      room -= wanted.length;
+      picked.push({ set: set, wanted: wanted });
+    });
+
+    Promise.all(picked.map((p) => callServer_('getQuestionSet', p.set, student.sessionToken).then((questions) => {
+      const found = questions.filter((q) => p.wanted.indexOf(q.question) !== -1);
+      found.forEach((q) => { q._set = p.set; });
+      // Forget any that have since been reworded or removed from the sheet.
+      const exists = questions.map((q) => q.question);
+      const now = getMissed_();
+      if (now[p.set]) {
+        now[p.set] = now[p.set].filter((t) => exists.indexOf(t) !== -1);
+        if (!now[p.set].length) delete now[p.set];
+        setMissed_(now);
+      }
+      return found;
+    }))).then((groups) => {
+      if (stale()) return;
+      const questions = [].concat.apply([], groups);
+      if (!questions.length) {
+        container.innerHTML = '<p style="text-align:center;">Those questions have changed since you missed them. Go back to your tests to carry on.</p>';
+        return;
+      }
+      currentQuestions = questions;
+      renderQuiz(questions, 'My mistakes', 'My mistakes', REVIEW_KEY_, 0, 0);
+    }).catch((err) => {
+      if (stale()) return;
+      container.innerHTML = '<p style="text-align:center;color:#b3261e;">' + esc_((err && err.message) || 'Could not load your questions.') + '</p>';
+    });
+  }
 
   function enterQuiz(setKey, label, shortLabel) {
     const openId = ++quizOpenId;
@@ -2387,6 +2488,7 @@
           rationale.classList.add('show');
           showRationaleFiles_(q.files, rationale);
           if (letter === q.answer) score++;
+          noteAnswer_(q._set || setKey, q.question, letter === q.answer);
           nextBtn.style.display = 'inline-block';
           navBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
@@ -2395,7 +2497,7 @@
       nextBtn.addEventListener('click', () => {
         if (currentIndex < questions.length - 1) {
           currentIndex++;
-          saveProgress(setKey, currentIndex, score);
+          if (setKey !== REVIEW_KEY_) saveProgress(setKey, currentIndex, score);
           renderQuestion();
         } else {
           finishQuiz();
@@ -2424,7 +2526,7 @@
       repRow.className = 'rep-row';
       repRow.innerHTML = '<button type="button" class="rep-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h2v1h7l1 2h7v11h-8l-1-2H6v8H4z"/></svg><span>Report a mistake</span></button>';
       const repBtn = repRow.querySelector('button');
-      repBtn.addEventListener('click', () => openReport_(q, setKey, answered, () => {
+      repBtn.addEventListener('click', () => openReport_(q, q._set || setKey, answered, () => {
         repBtn.disabled = true;
         repBtn.querySelector('span').textContent = 'Reported. Thank you!';
       }));
@@ -2435,7 +2537,26 @@
       window.scrollTo(0, 0);
     }
 
+    function finishReview() {
+      const left = missedCount_();
+      container.innerHTML = '';
+      const banner = document.createElement('div');
+      banner.className = 'result-banner';
+      banner.innerHTML =
+        '<div class="score">' + score + ' / ' + questions.length + '</div>' +
+        '<div class="pct">' + (left ? left + ' question' + (left === 1 ? '' : 's') + ' still to fix' : 'All your mistakes are fixed &#127881;') + '</div>' +
+        (left ? '<button class="submit retake-btn">Practise the rest</button>' : '') +
+        '<button type="button" class="miss-btn">Back to tests</button>';
+      container.appendChild(banner);
+      const again = banner.querySelector('.retake-btn');
+      if (again) again.addEventListener('click', () => enterReview_());
+      banner.querySelector('.miss-btn').addEventListener('click', () => enterDashboard());
+      progressEl.textContent = 'Done';
+      document.getElementById('progressFill').style.width = '100%';
+    }
+
     function finishQuiz() {
+      if (setKey === REVIEW_KEY_) { finishReview(); return; }
       clearProgress(setKey);
       const pct = Math.round((score / questions.length) * 100);
       const passed = pct >= PASS_THRESHOLD;
@@ -2449,6 +2570,15 @@
         '<button class="submit retake-btn">Retake Test</button>';
       container.appendChild(banner);
       banner.querySelector('.retake-btn').addEventListener('click', () => enterQuiz(setKey, title, displayTitle));
+      const missed = missedCount_(setKey);
+      if (missed) {
+        const fix = document.createElement('button');
+        fix.type = 'button';
+        fix.className = 'miss-btn';
+        fix.textContent = 'Retake my ' + missed + ' mistake' + (missed === 1 ? '' : 's');
+        fix.addEventListener('click', () => enterReview_(setKey));
+        banner.appendChild(fix);
+      }
       progressEl.textContent = (passed ? 'Passed' : 'Failed') + ' \u2014 ' + pct + '%';
       document.getElementById('progressFill').style.width = '100%';
 
