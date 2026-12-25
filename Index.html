@@ -1145,8 +1145,19 @@
     return new Promise((resolve, reject) => {
       google.script.run
         .withSuccessHandler(resolve)
-        .withFailureHandler(reject)[fnName].apply(null, args);
+        .withFailureHandler((err) => {
+          // The 12-hour login pass ran out (or the account was suspended).
+          if (student && /Your session has ended/.test(String((err && err.message) || err))) sessionEnded_();
+          reject(err);
+        })[fnName].apply(null, args);
     });
+  }
+
+  function sessionEnded_() {
+    document.getElementById('logoutBtn').click();
+    const box = document.getElementById('loginError');
+    box.textContent = 'Your session has ended. Please log in again.';
+    box.classList.add('show');
   }
 
   // ---------- Online presence ----------
@@ -1166,7 +1177,7 @@
 
   function sendHeartbeat_() {
     if (!student) return;
-    callServer_('heartbeat', student.id).then((res) => {
+    callServer_('heartbeat', student.sessionToken).then((res) => {
       if (res && typeof res.onlineCount === 'number') {
         latestOnlineCount = res.onlineCount;
         renderOnlineCount_();
@@ -1216,7 +1227,8 @@
           id: res.id, name: res.name, isAdmin: !!res.isAdmin,
           trialDaysLeft: (typeof res.trialDaysLeft === 'number') ? res.trialDaysLeft : null,
           trialExpired: !!res.trialExpired,
-          adminToken: res.adminToken || null
+          adminToken: res.adminToken || null,
+          sessionToken: res.sessionToken
         };
         startPresence_();
         enterDashboard(summaryPromise);
@@ -1279,7 +1291,8 @@
         student = {
           id: res.id, name: res.name, isAdmin: true,
           trialDaysLeft: null, trialExpired: false,
-          adminToken: res.adminToken || null
+          adminToken: res.adminToken || null,
+          sessionToken: res.sessionToken
         };
         adminLoginForm.reset();
         startPresence_();
@@ -1820,11 +1833,11 @@
         dashSearch.oninput = paint_;
 
         // Card photos load on their own, so they never hold up the test list.
-        callServer_('getTestThumbs').then((thumbs) => { testThumbs = thumbs || {}; paint_(); }).catch(() => {});
+        callServer_('getTestThumbs', student.sessionToken).then((thumbs) => { testThumbs = thumbs || {}; paint_(); }).catch(() => {});
 
         // Each category's tests load in parallel and appear as soon as they arrive.
         orderedCategories.forEach((cat) => {
-          callServer_('getTestsForCategory', cat, student.id).then((tests) => {
+          callServer_('getTestsForCategory', cat, student.sessionToken).then((tests) => {
             loaded[cat] = tests || [];
             paint_();
           }).catch(() => {
@@ -1944,7 +1957,7 @@
     // sheet across the whole app — that's what makes opening a category fast
     // even though the dashboard itself no longer preloads this data.
     document.getElementById('categoryTestSections').innerHTML = '<div class="loading">Loading tests... Please wait (up to 5 minutes based on your internet speed).</div>';
-    callServer_('getTestsForCategory', categoryName, student.id).then((tests) => {
+    callServer_('getTestsForCategory', categoryName, student.sessionToken).then((tests) => {
       currentCategoryTests = tests;
       renderCategoryTests(tests);
     }).catch(() => {
@@ -1985,7 +1998,7 @@
     showView(quizView);
     window.scrollTo(0, 0);
 
-    const questionsReady = callServer_('getQuestionSet', setKey, student.id);
+    const questionsReady = callServer_('getQuestionSet', setKey, student.sessionToken);
     const startQuiz = () => {
       const container = document.getElementById('quizContainer');
       container.innerHTML = '<div class="loading">Loading questions...</div>';
@@ -2006,7 +2019,7 @@
 
     // Tests without photos skip straight to the questions.
     if (testThumbs && !testThumbs[setKey]) { startQuiz(); return; }
-    callServer_('getTestPhotos', setKey).then((photos) => {
+    callServer_('getTestPhotos', setKey, student.sessionToken).then((photos) => {
       if (stale()) return;
       if (photos.length) renderReview_(photos, setKey, startQuiz, stale);
       else startQuiz();
@@ -2048,7 +2061,7 @@
     const loadNext = () => {
       const job = queue.shift();
       if (!job || stale()) return;
-      callServer_('getTestPhoto', job.id)
+      callServer_('getTestPhoto', job.id, student.sessionToken)
         .then((src) => { job.img.src = src; job.note.textContent = ''; })
         .catch(() => { job.note.textContent = ' · full size could not be loaded'; })
         .then(loadNext);
@@ -2150,7 +2163,7 @@
       send.disabled = true;
       send.textContent = 'Sending...';
       callServer_('submitMistakeReport', {
-        test: setKey, question: q.question, parts: parts, comment: comment,
+        token: student.sessionToken, test: setKey, question: q.question, parts: parts, comment: comment,
         name: nameEl.value, email: emailEl.value, studentId: student.id
       }).then(() => { onSent(); if (el.isConnected) close(); }).catch((err) => {
         send.disabled = false;
@@ -2171,7 +2184,7 @@
 
   function getRationaleFile_(id) {
     if (!rationaleFileCache[id]) {
-      rationaleFileCache[id] = callServer_('getRationaleFile', id).catch((err) => {
+      rationaleFileCache[id] = callServer_('getRationaleFile', id, student.sessionToken).catch((err) => {
         delete rationaleFileCache[id]; // so tapping again retries
         throw err;
       });
@@ -2439,13 +2452,16 @@
       progressEl.textContent = (passed ? 'Passed' : 'Failed') + ' \u2014 ' + pct + '%';
       document.getElementById('progressFill').style.width = '100%';
 
-      google.script.run.saveResult({
-        studentId: student.id,
-        studentName: student.name,
+      callServer_('saveResult', {
+        token: student.sessionToken,
         test: title,
         score: score,
-        total: questions.length,
-        pct: pct
+        total: questions.length
+      }).catch((err) => {
+        const note = document.createElement('p');
+        note.style.cssText = 'color:#b3261e;margin:12px 0 0;';
+        note.textContent = 'Your score was not saved. ' + ((err && err.message) || '');
+        banner.appendChild(note);
       });
     }
 
@@ -3127,7 +3143,7 @@
     const sheet = currentTopic.sheet;
     const list = $a('pList');
     list.innerHTML = '<div class="sec-loading">Loading photos...</div>';
-    return callServer_('getTestPhotos', sheet).then((photos) => {
+    return callServer_('getTestPhotos', sheet, student.sessionToken).then((photos) => {
       if (!currentTopic || currentTopic.sheet !== sheet) return;
       list.innerHTML = '';
       if (!photos.length) {

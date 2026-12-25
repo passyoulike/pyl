@@ -133,6 +133,120 @@ function invalidateQuizCaches_() {
   CacheService.getScriptCache().removeAll(keys);
 }
 
+// ---------- Password storage ----------
+// The Members sheet holds a scrambled form of each password, never the
+// password itself: "h1$<salt>$<hash>". The hash is keyed with a secret kept
+// in Script Properties, so the sheet on its own can't be used to work the
+// passwords out. If that secret is ever lost (for example the script is
+// copied to a new project), members set new passwords with "Forgot
+// password?". A plain password typed into the sheet by hand still works and
+// is scrambled the next time that member logs in.
+const HASH_FORMAT_ = /^h1\$[0-9a-f]{32}\$[A-Za-z0-9+\/]{43}=$/;
+const HASH_ROUNDS_ = 50;
+
+function secret_() {
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty('AUTH_SECRET');
+  if (secret) return secret;
+  return withLock_(function () {
+    let s = props.getProperty('AUTH_SECRET');
+    if (!s) {
+      s = Utilities.getUuid() + Utilities.getUuid();
+      props.setProperty('AUTH_SECRET', s);
+    }
+    return s;
+  });
+}
+
+function sign_(text, secret) {
+  return Utilities.base64Encode(Utilities.computeHmacSha256Signature(text, secret));
+}
+
+function hashPassword_(password, salt) {
+  const secret = secret_();
+  const useSalt = salt || Utilities.getUuid().replace(/-/g, '');
+  let h = sign_(useSalt + '\n' + password, secret);
+  for (let i = 1; i < HASH_ROUNDS_; i++) h = sign_(useSalt + '\n' + h, secret);
+  return 'h1$' + useSalt + '$' + h;
+}
+
+function passwordMatches_(stored, typed) {
+  if (!typed) return false;
+  if (HASH_FORMAT_.test(stored)) return hashPassword_(typed, stored.split('$')[1]) === stored;
+  return stored === typed;
+}
+
+// One-time scramble of the passwords already in the sheet. Runs from the
+// first logins after this was added, stops itself after 20 seconds so no
+// login hangs, and carries on at the next one until every row is done.
+function scrambleStoredPasswords_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('PASSWORDS_SCRAMBLED') === 'yes') return;
+  secret_();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return; // someone else is doing it
+  try {
+    const sheet = getSheet_('Members');
+    const count = sheet.getLastRow() - 1;
+    if (count < 1) return;
+    const range = sheet.getRange(2, 3, count, 1);
+    const values = range.getValues();
+    const started = Date.now();
+    let finished = true;
+    for (let i = 0; i < values.length; i++) {
+      const pw = String(values[i][0] || '').trim();
+      if (!pw || HASH_FORMAT_.test(pw)) continue;
+      if (Date.now() - started > 20000) { finished = false; break; }
+      const hashed = hashPassword_(pw);
+      if (!passwordMatches_(hashed, pw)) throw new Error('Password scrambling check failed.');
+      values[i][0] = hashed;
+    }
+    range.setNumberFormat('@');
+    range.setValues(values);
+    if (finished) props.setProperty('PASSWORDS_SCRAMBLED', 'yes');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- Member session ----------
+// An email address isn't proof of who someone is, so authenticate() hands
+// back a signed pass and the functions that serve questions or record scores
+// require it. It carries the email and an expiry time and can't be altered
+// without the secret. Nothing is stored, so it can't be evicted early.
+const SESSION_HOURS_ = 12;
+const SESSION_EXPIRED_ = 'Your session has ended. Please log in again.';
+
+function issueSession_(email) {
+  const body = Utilities.base64EncodeWebSafe(
+    JSON.stringify({ e: String(email).trim().toLowerCase(), x: Date.now() + SESSION_HOURS_ * 3600000 }),
+    Utilities.Charset.UTF_8);
+  return body + '.' + sign_('session\n' + body, secret_());
+}
+
+// Signature and expiry only (no sheet read): returns the lower-case email.
+function sessionEmail_(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 2 || sign_('session\n' + parts[0], secret_()) !== parts[1]) throw new Error(SESSION_EXPIRED_);
+  const data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());
+  if (!(data.x > Date.now())) throw new Error(SESSION_EXPIRED_);
+  return data.e;
+}
+
+// Also checks the account still exists and hasn't been suspended.
+function requireMember_(token) {
+  const email = sessionEmail_(token);
+  const data = getSheet_('Members').getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    const id = String(data[i][0] || '').trim();
+    if (id.toLowerCase() !== email) continue;
+    const status = String(data[i][5] || '').trim().toLowerCase();
+    if (status && status !== 'approved') break;
+    return { id: id, name: String(data[i][1] || '').trim() };
+  }
+  throw new Error(SESSION_EXPIRED_);
+}
+
 // ---------- Online presence ----------
 // Simple polling-based "who's online" count: the frontend calls heartbeat()
 // every ~25s while logged in, and each call both refreshes the caller's own
@@ -143,7 +257,8 @@ const PRESENCE_CACHE_KEY = 'onlinePresence';
 const PRESENCE_STALE_MS = 60000; // no heartbeat in this long = considered offline
 const PRESENCE_CACHE_TTL_SECONDS = 120;
 
-function heartbeat(studentId) {
+function heartbeat(token) {
+  const studentId = sessionEmail_(token);
   const cache = CacheService.getScriptCache();
   const raw = cache.get(PRESENCE_CACHE_KEY);
   const presence = raw ? JSON.parse(raw) : {};
@@ -266,6 +381,11 @@ function trialInfoFromRow_(row) {
 }
 
 function authenticate(studentId, password) {
+  try {
+    scrambleStoredPasswords_();
+  } catch (err) {
+    console.error('Password scrambling failed: ' + err); // never block a login
+  }
   const data = getSheet_('Members').getDataRange().getValues();
   const idIn = String(studentId || '').trim().toLowerCase();
   const pwIn = String(password || '').trim();
@@ -275,7 +395,8 @@ function authenticate(studentId, password) {
     const name = String(data[i][1] || '').trim();
     const pw = String(data[i][2] || '').trim();
     if (!id) continue;
-    if (id.toLowerCase() === idIn && pw === pwIn) {
+    if (id.toLowerCase() === idIn && passwordMatches_(pw, pwIn)) {
+      if (!HASH_FORMAT_.test(pw)) setText_(getSheet_('Members').getRange(i + 1, 3), hashPassword_(pwIn));
       const status = String(data[i][5] || '').trim().toLowerCase();
       if (status === 'suspended') {
         return { ok: false, suspended: true };
@@ -291,6 +412,7 @@ function authenticate(studentId, password) {
       return {
         ok: true, id: id, name: name, isAdmin: isAdmin,
         adminToken: isAdmin ? issueAdminToken_(id) : null,
+        sessionToken: issueSession_(id),
         trialDaysLeft: trial.trialDaysLeft, trialExpired: trial.trialExpired
       };
     }
@@ -401,7 +523,7 @@ function appendMemberRow_(sheet, email, name, password, status, trialEnd) {
   if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
   const range = sheet.getRange(row, 1, 1, 7);
   range.setNumberFormats([['@', '@', '@', '@', '@', '@', 'yyyy-mm-dd']]);
-  range.setValues([[email, name, password, '', '', status, trialEnd || '']]);
+  range.setValues([[email, name, hashPassword_(password), '', '', status, trialEnd || '']]);
   if (trialEnd) sheet.getRange(row, 8).setFormula(trialCountdownFormula_(row));
   return row;
 }
@@ -483,7 +605,7 @@ function adminSaveMember(adminToken, email, updates) {
     if (u.password !== undefined && String(u.password).trim() !== '') {
       const pw = String(u.password).trim();
       if (pw.length < 6) throw new Error('Password must be at least 6 characters.');
-      setText_(sheet.getRange(rowNum, 3), pw);
+      setText_(sheet.getRange(rowNum, 3), hashPassword_(pw));
     }
     if (u.trialEnds !== undefined) {
       if (String(u.trialEnds).trim() === '') {
@@ -783,7 +905,8 @@ function photoThumbs_(sheet, photos) {
 }
 
 // { "<tab name>": { thumb, count } } for every test that has photos.
-function getTestThumbs() {
+function getTestThumbs(token) {
+  sessionEmail_(token);
   const sheet = photoSheet_(false);
   const byTest = {};
   photoIndex_(sheet).forEach(function (p) {
@@ -799,14 +922,16 @@ function getTestThumbs() {
   return out;
 }
 
-function getTestPhotos(setKey) {
+function getTestPhotos(setKey, token) {
+  sessionEmail_(token);
   const sheet = photoSheet_(false);
   const photos = photoIndex_(sheet).filter(function (p) { return p.test === String(setKey); });
   const thumbs = photoThumbs_(sheet, photos);
   return photos.map(function (p) { return { id: p.id, thumb: thumbs[p.id] || '' }; });
 }
 
-function getTestPhoto(id) {
+function getTestPhoto(id, token) {
+  sessionEmail_(token);
   const sheet = photoSheet_(false);
   const p = photoIndex_(sheet).filter(function (x) { return x.id === String(id); })[0];
   const row = p ? sheet.getRange(p.row, 1, 1, 5 + p.parts).getValues()[0] : null;
@@ -910,7 +1035,8 @@ function findFile_(sheet, id) {
   return null;
 }
 
-function getRationaleFile(id) {
+function getRationaleFile(id, token) {
+  sessionEmail_(token);
   const sheet = filesSheet_(false);
   const f = findFile_(sheet, id);
   const row = f ? sheet.getRange(f.row, 1, 1, 4 + f.parts).getValues()[0] : null;
@@ -1031,7 +1157,7 @@ function submitMistakeReport(report) {
   const comment = text(r.comment, 2000);
   const name = text(r.name, 100);
   const email = text(r.email, 100);
-  const studentId = text(r.studentId, 100);
+  const studentId = requireMember_(r.token).id;
   const parts = REPORT_PARTS_.filter(function (p) { return Array.isArray(r.parts) && r.parts.indexOf(p) !== -1; });
 
   if (!parts.length) throw new Error('Please tick the part that has the mistake.');
@@ -1039,7 +1165,6 @@ function submitMistakeReport(report) {
   if (!name) throw new Error('Please enter your name.');
   if (email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) throw new Error('Please check the email address.');
   if (!question || topicSheetNames_().indexOf(test) === -1) throw new Error('That question could not be found.');
-  if (findMemberRow_(getSheet_('Members'), studentId) === -1) throw new Error('Please log in again to send a report.');
 
   withLock_(function () {
     if (!underLimit_('reports_' + studentId.toLowerCase(), REPORTS_PER_HOUR_, 3600)) {
@@ -1197,7 +1322,7 @@ function resetPasswordWithCode(email, code, newPassword) {
   }
   if (rowIndex === -1) throw new Error('Account not found.');
 
-  sheet.getRange(rowIndex, 3).setValue(pwIn); // column C: Password
+  setText_(sheet.getRange(rowIndex, 3), hashPassword_(pwIn)); // column C: Password
   cache.remove(key);
   return { ok: true };
 }
@@ -1369,7 +1494,8 @@ function getTestList() {
 
 // Returns the test list annotated with each test's completion status for the given student,
 // based on their best recorded attempt in the Quiz Results sheet.
-function getTestListForStudent(studentId) {
+function getTestListForStudent(token) {
+  const studentId = sessionEmail_(token);
   const tests = getTestList();
   const completedMap = getCompletedTestsForStudent_(studentId);
   return tests.map(function (t) {
@@ -1418,7 +1544,8 @@ function getCategorySummary() {
   return summary;
 }
 
-function getTestsForCategory(categoryName, studentId) {
+function getTestsForCategory(categoryName, token) {
+  const studentId = sessionEmail_(token);
   const cache = CacheService.getScriptCache();
   const cacheKey = 'categoryTests_' + categoryName;
   let tests = cache.get(cacheKey);
@@ -1510,7 +1637,8 @@ function getCompletedTestsForStudent_(studentId) {
   return result;
 }
 
-function getQuestionSet(setKey, studentId) {
+function getQuestionSet(setKey, token) {
+  requireMember_(token);
   const sheetName = setKey;
   if (RESERVED_SHEETS.indexOf(sheetName) !== -1 || !SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName)) {
     throw new Error('Unknown question set: ' + setKey);
@@ -1549,6 +1677,14 @@ function getQuestionSet(setKey, studentId) {
 }
 
 function saveResult(record) {
+  const member = requireMember_(record && record.token);
+  const test = String(record.test || '');
+  const score = Number(record.score);
+  const total = Number(record.total);
+  if (topicSheetNames_().indexOf(test) === -1) throw new Error('Unknown test.');
+  if (!(total >= 1 && total <= 2000 && score >= 0 && score <= total && score % 1 === 0 && total % 1 === 0)) {
+    throw new Error('That score is not valid.');
+  }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName('Quiz Results');
   if (!sheet) {
@@ -1557,14 +1693,14 @@ function saveResult(record) {
   }
   sheet.appendRow([
     new Date(),
-    record.studentId,
-    record.studentName,
-    record.test,
-    record.score,
-    record.total,
-    record.pct
+    member.id,
+    plainText_(member.name),
+    test,
+    score,
+    total,
+    Math.round(score / total * 100)
   ]);
-  CacheService.getScriptCache().remove(completedCacheKey_(record.studentId));
+  CacheService.getScriptCache().remove(completedCacheKey_(member.id));
   return { ok: true };
 }
 
