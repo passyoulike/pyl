@@ -682,6 +682,7 @@
   }
   .miss-btn:hover { background: #fdecea; }
   .result-banner .miss-btn { display: block; margin: 12px auto 0; }
+  .mini-btn.primary.armed { background: var(--incorrect); border-color: var(--incorrect); }
 </style>
 </head>
 <body>
@@ -926,6 +927,7 @@
       <button type="button" class="auth-tab active" id="adminTabMembers">Members</button>
       <button type="button" class="auth-tab" id="adminTabQuestions">Questions</button>
       <button type="button" class="auth-tab" id="adminTabReports">Reports</button>
+      <button type="button" class="auth-tab" id="adminTabEmail">Email</button>
     </div>
     <div id="adminMsg" class="adm-msg"></div>
 
@@ -978,6 +980,27 @@
     <div id="adminReportsPanel" class="auth-panel">
       <p class="adm-count">Mistakes reported by students. Correct the question, then mark the report as fixed.</p>
       <div id="repList"><div class="loading">Loading reports...</div></div>
+    </div>
+
+    <!-- ---- Email updates ---- -->
+    <div id="adminEmailPanel" class="auth-panel">
+      <p class="adm-count" id="mailInfo">Loading...</p>
+      <form id="mailForm" class="adm-item" autocomplete="off">
+        <label class="adm-label" style="margin-top:0;" for="mailAudience">Send to</label>
+        <select id="mailAudience" class="adm-select">
+          <option value="all">All approved members</option>
+          <option value="active">Trial still running</option>
+          <option value="expired">Trial ended</option>
+        </select>
+        <label class="adm-label" for="mailSubject">Subject</label>
+        <input type="text" id="mailSubject" maxlength="150" placeholder="New questions are up!">
+        <label class="adm-label" for="mailMessage">Message</label>
+        <textarea id="mailMessage" maxlength="5000" style="width:100%;min-height:160px;" placeholder="Write your update here. 'Hi (name),' is added for you."></textarea>
+        <div class="adm-toolbar" style="margin:12px 0 0;">
+          <button type="button" class="mini-btn" id="mailTest">Send a test to me</button>
+          <button type="submit" class="mini-btn primary" id="mailSend">Send to everyone</button>
+        </div>
+      </form>
     </div>
 
     <!-- ---- Questions ---- -->
@@ -2666,7 +2689,8 @@
   const adminTabs = {
     members: { tab: $a('adminTabMembers'), panel: $a('adminMembersPanel') },
     questions: { tab: $a('adminTabQuestions'), panel: $a('adminQuestionsPanel') },
-    reports: { tab: $a('adminTabReports'), panel: $a('adminReportsPanel') }
+    reports: { tab: $a('adminTabReports'), panel: $a('adminReportsPanel') },
+    email: { tab: $a('adminTabEmail'), panel: $a('adminEmailPanel') }
   };
   let adminTopics = null;
 
@@ -2678,6 +2702,7 @@
     adminMsgEl.classList.remove('show');
     if (name === 'questions' && adminTopics === null) loadTopics_();
     if (name === 'reports') loadReports_();
+    if (name === 'email') loadEmailInfo_();
   }
   adminTabs.members.tab.addEventListener('click', () => switchAdminTab_('members'));
   adminTabs.questions.tab.addEventListener('click', () => switchAdminTab_('questions'));
@@ -2852,6 +2877,75 @@
       adminMsg_('Member added.', 'ok');
       renderMembers_();
     }).catch((err) => { btn.disabled = false; adminErr_(err); });
+  });
+
+  // ----- Email updates (admin) -----
+  let mailInfo = null;
+  let mailArmTimer = null;
+  adminTabs.email.tab.addEventListener('click', () => switchAdminTab_('email'));
+
+  function mailDisarm_() {
+    clearTimeout(mailArmTimer);
+    const btn = $a('mailSend');
+    btn.classList.remove('armed');
+    const n = mailInfo ? mailInfo.counts[$a('mailAudience').value] : null;
+    btn.textContent = n === null ? 'Send to everyone' : 'Send to ' + n + ' member' + (n === 1 ? '' : 's');
+  }
+
+  function loadEmailInfo_() {
+    mailInfo = null;
+    mailDisarm_();
+    $a('mailInfo').textContent = 'Loading...';
+    adminCall_('adminEmailInfo').then((info) => {
+      mailInfo = info;
+      $a('mailInfo').textContent = 'Google lets this account send ' + info.remainingToday +
+        ' more email' + (info.remainingToday === 1 ? '' : 's') + ' today. If there are more members than that, ' +
+        'press send again tomorrow with the same message: nobody gets it twice.';
+      mailDisarm_();
+    }).catch((err) => { $a('mailInfo').textContent = ''; adminErr_(err); });
+  }
+
+  function mailSubmit_(test) {
+    const fields = {
+      audience: $a('mailAudience').value,
+      subject: $a('mailSubject').value,
+      message: $a('mailMessage').value,
+      test: test
+    };
+    $a('mailTest').disabled = $a('mailSend').disabled = true;
+    adminMsg_('Sending... please keep this page open.', 'ok');
+    adminCall_('adminSendEmailBlast', fields).then((r) => {
+      if (r.test) { adminMsg_('Test sent to ' + r.to, 'ok'); return; }
+      let text = 'Sent to ' + r.sent + ' member' + (r.sent === 1 ? '' : 's') + '.';
+      if (r.alreadySent) text += ' ' + r.alreadySent + ' already had this message.';
+      if (r.waiting) text += ' ' + r.waiting + ' still waiting: press send again tomorrow.';
+      if (r.failed) text += ' ' + r.failed + ' could not be sent.';
+      loadEmailInfo_();
+      adminMsg_(text, r.waiting || r.failed ? 'err' : 'ok');
+    }).catch(adminErr_).then(() => {
+      $a('mailTest').disabled = $a('mailSend').disabled = false;
+      mailDisarm_();
+    });
+  }
+
+  $a('mailAudience').addEventListener('change', mailDisarm_);
+  $a('mailTest').addEventListener('click', () => mailSubmit_(true));
+  // Two taps, so a stray click can't email every member.
+  $a('mailForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = $a('mailSend');
+    if (!$a('mailSubject').value.trim() || !$a('mailMessage').value.trim()) {
+      adminErr_(new Error('Please enter a subject and a message.'));
+      return;
+    }
+    if (!btn.classList.contains('armed')) {
+      btn.classList.add('armed');
+      btn.textContent = 'Tap again to send';
+      mailArmTimer = setTimeout(mailDisarm_, 5000);
+      return;
+    }
+    mailDisarm_();
+    mailSubmit_(false);
   });
 
   // ----- Mistake reports (admin) -----

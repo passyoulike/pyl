@@ -301,6 +301,119 @@ function doPost(e) {
 // Functions callable through the ?action= JSON API. Deliberately a fixed
 // allowlist rather than global-function lookup, so no other server function
 // becomes reachable just by naming it in a URL.
+// ---------- Admin: email updates ----------
+// One message to many members, each sent separately so nobody sees anyone
+// else's address. Google caps how many emails an account may send per day, so
+// every send is noted in the "Email Log" tab: pressing send again with the
+// same subject and message only reaches people who haven't had it yet.
+const EMAIL_LOG_SHEET_ = 'Email Log';
+const EMAIL_LOG_HEADERS_ = ['Sent', 'Campaign', 'Subject', 'Email'];
+const BLAST_AUDIENCES_ = ['all', 'active', 'expired'];
+const BLAST_TIME_LIMIT_MS_ = 270000; // Apps Script stops a run at 6 minutes
+
+// Approved members with a real email address. A "no" in column I of the
+// Members sheet leaves that person out of updates.
+function blastRecipients_(audience) {
+  const data = getSheet_('Members').getDataRange().getValues();
+  const seen = {};
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    const email = String(row[0] || '').trim();
+    const key = email.toLowerCase();
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) || /@example\.com$/.test(key) || seen[key]) continue;
+    const status = String(row[5] || '').trim().toLowerCase();
+    if (status && status !== 'approved') continue;
+    if (String(row[8] || '').trim().toLowerCase() === 'no') continue;
+    const expired = trialInfoFromRow_(row).trialExpired;
+    if (audience === 'active' && expired) continue;
+    if (audience === 'expired' && !expired) continue;
+    seen[key] = true;
+    out.push({ email: email, name: String(row[1] || '').trim() });
+  }
+  return out;
+}
+
+function adminEmailInfo(adminToken) {
+  requireAdmin_(adminToken);
+  const counts = {};
+  BLAST_AUDIENCES_.forEach(function (a) { counts[a] = blastRecipients_(a).length; });
+  return { counts: counts, remainingToday: MailApp.getRemainingDailyQuota() };
+}
+
+// fields: subject, message, audience, test (true = only to the admin's own address).
+function adminSendEmailBlast(adminToken, fields) {
+  requireAdmin_(adminToken);
+  const f = fields || {};
+  const subject = String(f.subject || '').replace(/[\r\n]+/g, ' ').trim();
+  const message = String(f.message || '').trim();
+  const audience = String(f.audience || 'all');
+  if (!subject) throw new Error('Please enter a subject.');
+  if (!message) throw new Error('Please write a message.');
+  if (subject.length > 150) throw new Error('The subject is too long (150 characters at most).');
+  if (message.length > 5000) throw new Error('The message is too long (5,000 characters at most).');
+  if (BLAST_AUDIENCES_.indexOf(audience) === -1) throw new Error('Choose who to send to.');
+
+  const replyTo = getNotifyEmails_();
+  const mailTo = function (to, name) {
+    MailApp.sendEmail({
+      to: to,
+      replyTo: replyTo,
+      name: 'Passyoulike',
+      subject: subject,
+      body: 'Hi ' + (name || 'there') + ',\n\n' + message +
+        '\n\n--\nYou are receiving this because you have a Passyoulike account. ' +
+        'To stop these updates, reply with the word STOP.'
+    });
+  };
+
+  if (f.test) {
+    mailTo(replyTo, 'there');
+    return { test: true, to: replyTo };
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) throw new Error('An email is already being sent. Please wait for it to finish.');
+  try {
+    const campaign = Utilities.base64Encode(Utilities.computeHmacSha256Signature(subject + '\n' + message, 'blast'));
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let log = ss.getSheetByName(EMAIL_LOG_SHEET_);
+    if (!log) {
+      log = ss.insertSheet(EMAIL_LOG_SHEET_, ss.getSheets().length);
+      log.appendRow(EMAIL_LOG_HEADERS_);
+    }
+    const sentBefore = {};
+    log.getDataRange().getValues().forEach(function (row) {
+      if (row[1] === campaign) sentBefore[String(row[3]).toLowerCase()] = true;
+    });
+
+    const all = blastRecipients_(audience);
+    const todo = all.filter(function (p) { return !sentBefore[p.email.toLowerCase()]; });
+    let quota = MailApp.getRemainingDailyQuota();
+    const started = Date.now();
+    let sent = 0;
+    let failed = 0;
+    let waiting = 0;
+    todo.forEach(function (p) {
+      if (quota < 1 || Date.now() - started > BLAST_TIME_LIMIT_MS_) { waiting++; return; }
+      try {
+        mailTo(p.email, p.name);
+      } catch (err) {
+        console.error('Update email failed: ' + err);
+        failed++;
+        return;
+      }
+      // Noted straight away, so an interrupted run never emails anyone twice.
+      log.appendRow([new Date(), campaign, plainText_(subject), p.email]);
+      quota--;
+      sent++;
+    });
+    return { sent: sent, failed: failed, waiting: waiting, alreadySent: all.length - todo.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 const API_FUNCTIONS_ = {
   authenticate: authenticate,
   registerMember: registerMember,
@@ -338,7 +451,9 @@ const API_FUNCTIONS_ = {
   adminAddRationaleFile: adminAddRationaleFile,
   adminDeleteRationaleFile: adminDeleteRationaleFile,
   adminListReports: adminListReports,
-  adminSetReportFixed: adminSetReportFixed
+  adminSetReportFixed: adminSetReportFixed,
+  adminEmailInfo: adminEmailInfo,
+  adminSendEmailBlast: adminSendEmailBlast
 };
 
 function handleApiRequest_(action, argsJson) {
