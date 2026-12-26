@@ -705,6 +705,7 @@
       <li>Maternal &amp; Child, Medical Surgical, Pediatric, and Psychiatric Nursing</li>
       <li>Prioritization, Delegation and Assignment</li>
       <li>Comprehensive review with notes on every rationale</li>
+      <li>Fundamentals in Nursing, with notes on every rationale</li>
       <li>Your place is saved, so you can resume any test</li>
       <li>5-month free trial for new members</li>
     </ul>
@@ -1019,6 +1020,7 @@
             <option>Psychiatric Nursing</option>
             <option>Prioritization, Delegation and Assignment</option>
             <option>Comprehensive</option>
+            <option>Fundamentals in Nursing</option>
           </select>
           <label class="adm-label" for="qNewTopicName">Topic name</label>
           <input type="text" id="qNewTopicName" placeholder="e.g. Hematology" required>
@@ -1107,7 +1109,7 @@
   let currentTitle = '';
   let currentCategory = null;
 
-  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive'];
+  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive', 'Fundamentals in Nursing'];
   const PASS_THRESHOLD = 75; // percent score needed to pass a test
 
   const loginView = document.getElementById('loginView');
@@ -1599,11 +1601,26 @@
     'Mental Health Problems': ['brain', 'Therapeutic communication, safety, and psychiatric medications.'],
     'Complex Care': ['heart', 'Shock, sepsis, ventilators, and critical care emergencies.']
   };
+  // Topics of the fundamentals category, by exact name.
+  const FUNDAMENTALS_LOOK_ = {
+    'Nursing Process (ADPIE)': ['clip', 'Assessment, diagnosis, planning, implementation, and evaluation.'],
+    'Nursing Interventions and Prioritization': ['clip', 'What to do first, and which client to see first.'],
+    'Vital Signs and Normal Values': ['heart', 'Normal ranges, correct technique, and what to report.'],
+    'Infection Prevention and Control': ['lungs', 'Chain of infection, isolation precautions, and PPE.'],
+    'Medical and Surgical Asepsis': ['clip', 'Clean and sterile technique, sterile field, and gloving.'],
+    'Handwashing Techniques': ['blood', 'When and how to clean the hands, step by step.'],
+    'Patient Safety and Fall Prevention': ['spine', 'Fall risk, restraints, fire safety, and mobility aids.'],
+    'Medication Administration (10 Rights)': ['pills', 'The 10 rights, dose calculation, and routes.'],
+    'Documentation and Charting': ['clip', 'Factual charting, SOAP, SBAR, and privacy.'],
+    'Therapeutic Communication': ['brain', 'Helpful responses, active listening, and barriers.'],
+    'Patient Positioning': ['spine', 'Positions for comfort, procedures, and recovery.'],
+    'Nursing Ethics and Legal Responsibilities': ['clip', 'Ethical principles, consent, and legal duties.'],
+    'Delegation and Supervision': ['clip', 'Five rights of delegation and staff scope of practice.'],
+    'Patient Admission, Transfer, and Discharge': ['clip', 'Admission data, handoff reports, and discharge teaching.']
+  };
   function topicLook_(name) {
-    if (Object.prototype.hasOwnProperty.call(COMPREHENSIVE_LOOK_, name)) {
-      const look = COMPREHENSIVE_LOOK_[name];
-      return { icon: TOPIC_ICONS[look[0]], desc: look[1] };
-    }
+    const known = [COMPREHENSIVE_LOOK_, FUNDAMENTALS_LOOK_].find(m => Object.prototype.hasOwnProperty.call(m, name));
+    if (known) return { icon: TOPIC_ICONS[known[name][0]], desc: known[name][1] };
     const part = /^Part \d+ (.+)$/.exec(name);
     if (part) {
       const icon = PDA_ICONS_.find(r => r[0].test(part[1]));

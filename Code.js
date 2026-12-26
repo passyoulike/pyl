@@ -39,10 +39,11 @@ const CATEGORY_PREFIX_MAP = {
   'Pediatric': 'Pediatric',
   'Psychiatric': 'Psychiatric Nursing',
   'PDA': 'Prioritization, Delegation and Assignment',
-  'Comprehensive': 'Comprehensive'
+  'Comprehensive': 'Comprehensive',
+  'Fundamentals': 'Fundamentals in Nursing'
 };
 // Display order for the allowed categories.
-const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive'];
+const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive', 'Fundamentals in Nursing'];
 
 function splitSheetName_(name) {
   const idx = name.indexOf(' - ');
@@ -786,7 +787,7 @@ function adminAddMember(adminToken, fields) {
 
 // ---------- Admin: questions ----------
 const NEW_QUESTION_HEADERS_ = ['Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Correct Answer', 'Rationale'];
-const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg', 'Pediatric': 'Pediatric', 'Psychiatric Nursing': 'Psychiatric', 'Prioritization, Delegation and Assignment': 'PDA', 'Comprehensive': 'Comprehensive' };
+const CANONICAL_PREFIX_ = { 'MCN - Maternal & Child': 'MCN', 'Medical Surgical Nursing': 'Med Surg', 'Pediatric': 'Pediatric', 'Psychiatric Nursing': 'Psychiatric', 'Prioritization, Delegation and Assignment': 'PDA', 'Comprehensive': 'Comprehensive', 'Fundamentals in Nursing': 'Fundamentals' };
 
 function topicSheetNames_() {
   return getQuestionSheetNames_().filter(function (name) {
