@@ -733,6 +733,29 @@
     .tart b { font-size: 20px; }
     .tart b.long { font-size: 16px; }
   }
+
+  /* ---------- Mixed quiz ---------- */
+  .mix-open { width: 100%; max-width: 480px; display: block; margin: -12px auto 26px; background: #fff; color: var(--primary); border: 2px solid var(--primary); border-radius: 14px; padding: 13px 18px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .miss-wrap + .mix-open { margin-top: -12px; }
+  .mix { width: 100%; max-width: 640px; margin: 0 auto; }
+  .mix-lead { font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 12px; }
+  .mix-cat { background: var(--card); border: 1px solid #e0e6e4; border-radius: 12px; margin-bottom: 8px; }
+  .mix-cat summary { display: flex; align-items: center; gap: 10px; padding: 13px 14px; cursor: pointer; }
+  .mix-cat summary b { flex: 1; font-size: 14px; line-height: 1.3; }
+  .mix-cat summary span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .mix-cat summary::after { content: '\25BE'; color: var(--muted); }
+  .mix-cat[open] summary::after { content: '\25B4'; }
+  .mix-cat input { -webkit-appearance: auto; appearance: auto; width: 19px; height: 19px; flex: 0 0 19px; margin: 0; padding: 0; accent-color: var(--primary); cursor: pointer; }
+  .mix-topics { border-top: 1px solid #e7ecea; padding: 4px 14px 10px; }
+  .mix-topics label { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; cursor: pointer; }
+  .mix-topics label[hidden], .mix-cat[hidden] { display: none; }
+  .mix-bar { position: sticky; bottom: 0; background: var(--bg, #f4f7f6); padding: 12px 0; z-index: 3; }
+  .mix-sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+  .mix-sizes button { background: #fff; border: 1px solid #cfd8d5; border-radius: 10px; padding: 10px 0; font: inherit; font-weight: 700; cursor: pointer; }
+  .mix-sizes button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .mix-start { width: 100%; background: #1f6feb; color: #fff; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .mix-start:disabled { opacity: 0.5; cursor: default; }
+  .mix-err { color: #b3261e; font-size: 13px; text-align: center; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -916,6 +939,7 @@
     <div id="adminSlot"></div>
     <div class="next-wrap" id="nextWrap" style="display:none;"></div>
     <div class="miss-wrap" id="missWrap" style="display:none;"></div>
+    <button type="button" class="mix-open" id="mixOpen">&#128256; Mixed Quiz: random questions</button>
     <input type="text" id="dashSearch" class="search-box dash-search" placeholder="Search all tests...">
     <div class="sug-none" id="sugNone" hidden></div>
     <div class="path" id="categoryGrid">
@@ -1175,7 +1199,7 @@
   // withSuccessHandler/withFailureHandler/<fnName>(...) chain so none of the
   // call sites below needed to change.
   const API_BASE = 'https://script.google.com/macros/s/AKfycbyEwhM7UM-dZVi4P_UtLGPBohGTxoSU-S5sIXoxVIlaTTMWqcprN4hJK6dJ-ejwPhG2/exec';
-  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'getTestThumbs', 'getTestPhotos', 'getTestPhoto', 'getRationaleFile', 'submitMistakeReport', 'submitTopicSuggestion', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic', 'adminAddPhoto', 'adminDeletePhoto', 'adminSetCoverPhoto', 'adminAddRationaleFile', 'adminDeleteRationaleFile', 'adminListReports', 'adminSetReportFixed', 'adminListSuggestions', 'adminSetSuggestionStatus', 'adminGetMainGroups', 'adminSaveMainGroups', 'adminEmailInfo', 'adminSendEmailBlast'];
+  const API_METHODS = ['getMixedSet', 'authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'getTestThumbs', 'getTestPhotos', 'getTestPhoto', 'getRationaleFile', 'submitMistakeReport', 'submitTopicSuggestion', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic', 'adminAddPhoto', 'adminDeletePhoto', 'adminSetCoverPhoto', 'adminAddRationaleFile', 'adminDeleteRationaleFile', 'adminListReports', 'adminSetReportFixed', 'adminListSuggestions', 'adminSetSuggestionStatus', 'adminGetMainGroups', 'adminSaveMainGroups', 'adminEmailInfo', 'adminSendEmailBlast'];
   function makeApiRunner_() {
     let successFn = null;
     let failureFn = null;
@@ -1998,6 +2022,8 @@
         }
 
         // Every test already loaded, in all categories, for "do we have this?".
+        mixCatalog_ = () => orderedCategories.map((c) => ({ category: c, tests: loaded[c] }));
+        document.getElementById('mixOpen').onclick = openMixSetup_;
         const allTests_ = () => orderedCategories.reduce((all, c) => all.concat(loaded[c] || []), []);
         const suggest_ = (topic) => openSuggest_(topic, allTests_, orderedCategories);
         document.getElementById('sugOpen').onclick = () => suggest_(dashSearch.value.trim());
@@ -2247,6 +2273,132 @@
   // ---------- Quiz ----------
   let testThumbs = null; // { tab name: { thumb, count } }, null until loaded
   let quizOpenId = 0;    // so a slow reply for a test the student left is ignored
+
+  // ---------- Mixed quiz ----------
+  // Random questions from the topics the student ticks. Practice only: no
+  // topic score is recorded. Missed ones join "Retake my mistakes".
+  const MIX_KEY_ = '__mixed';
+  const MIX_SIZES_ = [10, 25, 50, 100];
+  let mixCatalog_ = null; // set by the home page: [{ category, tests }]
+  const mixPicked_ = new Set();
+  let mixSize_ = 25;
+
+  function openMixSetup_() {
+    const openId = ++quizOpenId;
+    currentSetKey = MIX_KEY_;
+    currentTitle = 'Mixed Quiz';
+    currentCategory = null;
+    document.getElementById('testTitle').textContent = 'Mixed Quiz';
+    document.getElementById('progressLabel').textContent = '';
+    document.getElementById('progressFill').style.width = '0';
+    const container = document.getElementById('quizContainer');
+    renderTrialBanner('trialBannerQuiz');
+    showView(quizView);
+    window.scrollTo(0, 0);
+
+    const catalog = mixCatalog_ ? mixCatalog_() : [];
+    const cats = catalog.filter((c) => c.tests && c.tests.length);
+    if (!cats.length) {
+      container.innerHTML = '<p style="text-align:center;">Your tests are still loading. Go back, wait a moment, then try again.</p>';
+      return;
+    }
+
+    container.innerHTML =
+      '<div class="mix">' +
+        '<p class="mix-lead">Tick the topics, choose how many questions, then start. This is practice, so your test scores stay as they are.</p>' +
+        '<input type="text" class="search-box mix-search" placeholder="Search topics..." aria-label="Search topics">' +
+        '<div class="mix-cats"></div>' +
+        '<div class="mix-bar">' +
+          '<div class="mix-sizes" role="group" aria-label="How many questions">' +
+            MIX_SIZES_.map((n) => '<button type="button" data-n="' + n + '">' + n + '</button>').join('') +
+          '</div>' +
+          '<button type="button" class="mix-start"></button>' +
+          '<p class="mix-err" role="alert"></p>' +
+        '</div>' +
+      '</div>';
+    const list = container.querySelector('.mix-cats');
+    const search = container.querySelector('.mix-search');
+    const start = container.querySelector('.mix-start');
+    const err = container.querySelector('.mix-err');
+    const known = new Set();
+    const painters = [];
+
+    const paintAll = () => {
+      painters.forEach((p) => p());
+      const n = mixPicked_.size;
+      start.disabled = !n;
+      start.textContent = n ? 'Start ' + mixSize_ + ' questions from ' + n + ' topic' + (n === 1 ? '' : 's') : 'Tick a topic to start';
+      container.querySelectorAll('.mix-sizes button').forEach((b) => {
+        const on = Number(b.dataset.n) === mixSize_;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    };
+
+    cats.forEach((c) => {
+      const box = document.createElement('details');
+      box.className = 'mix-cat';
+      box.innerHTML = '<summary><input type="checkbox" aria-label="All of ' + esc_(c.category) + '"><b>' + esc_(c.category) + '</b><span></span></summary><div class="mix-topics"></div>';
+      const all = box.querySelector('summary input');
+      const count = box.querySelector('summary span');
+      const topics = box.querySelector('.mix-topics');
+      const rows = c.tests.slice().sort(testSort_).map((t) => {
+        known.add(t.key);
+        const row = document.createElement('label');
+        row.innerHTML = '<input type="checkbox"><span></span>';
+        row.querySelector('span').textContent = t.shortLabel || t.label;
+        const tick = row.querySelector('input');
+        tick.addEventListener('change', () => {
+          if (tick.checked) mixPicked_.add(t.key); else mixPicked_.delete(t.key);
+          paintAll();
+        });
+        topics.appendChild(row);
+        return { key: t.key, name: (t.shortLabel || t.label).toLowerCase(), row: row, tick: tick };
+      });
+      all.addEventListener('click', (e) => e.stopPropagation());
+      all.addEventListener('change', () => {
+        // While searching, only the matching topics are ticked or unticked.
+        rows.filter((r) => !r.row.hidden).forEach((r) => { if (all.checked) mixPicked_.add(r.key); else mixPicked_.delete(r.key); });
+        paintAll();
+      });
+      painters.push(() => {
+        const n = rows.filter((r) => { r.tick.checked = mixPicked_.has(r.key); return r.tick.checked; }).length;
+        all.checked = n === rows.length;
+        all.indeterminate = n > 0 && n < rows.length;
+        count.textContent = n ? n + ' of ' + rows.length : rows.length + ' topic' + (rows.length === 1 ? '' : 's');
+      });
+      search.addEventListener('input', () => {
+        const term = search.value.trim().toLowerCase();
+        let hits = 0;
+        rows.forEach((r) => { r.row.hidden = !!term && r.name.indexOf(term) === -1; if (!r.row.hidden) hits++; });
+        box.hidden = !hits;
+        box.open = !!term && hits > 0;
+      });
+      list.appendChild(box);
+    });
+    Array.from(mixPicked_).forEach((k) => { if (!known.has(k)) mixPicked_.delete(k); });
+
+    container.querySelectorAll('.mix-sizes button').forEach((b) => {
+      b.addEventListener('click', () => { mixSize_ = Number(b.dataset.n); paintAll(); });
+    });
+    start.addEventListener('click', () => {
+      start.disabled = true;
+      start.textContent = 'Mixing your questions...';
+      err.textContent = '';
+      const stale = () => openId !== quizOpenId || !quizView.classList.contains('active');
+      callServer_('getMixedSet', Array.from(mixPicked_), mixSize_, student.sessionToken).then((questions) => {
+        if (stale()) return;
+        questions.forEach((q) => { q._set = q.set; });
+        currentQuestions = questions;
+        renderQuiz(questions, 'Mixed Quiz', 'Mixed Quiz', MIX_KEY_, 0, 0);
+      }).catch((e) => {
+        if (stale()) return;
+        paintAll();
+        err.textContent = (e && e.message) || 'Could not load the questions. Please try again.';
+      });
+    });
+    paintAll();
+  }
 
   // ---------- Retake my mistakes ----------
   // Questions answered wrong are remembered in this browser, per student. One
@@ -2845,7 +2997,7 @@
       nextBtn.addEventListener('click', () => {
         if (currentIndex < questions.length - 1) {
           currentIndex++;
-          if (setKey !== REVIEW_KEY_) saveProgress(setKey, currentIndex, score);
+          if (setKey !== REVIEW_KEY_ && setKey !== MIX_KEY_) saveProgress(setKey, currentIndex, score);
           renderQuestion();
         } else {
           finishQuiz();
@@ -2885,6 +3037,23 @@
       window.scrollTo(0, 0);
     }
 
+    function finishMix() {
+      const pct = Math.round((score / questions.length) * 100);
+      container.innerHTML = '';
+      const banner = document.createElement('div');
+      banner.className = 'result-banner';
+      banner.innerHTML =
+        '<div class="score">' + score + ' / ' + questions.length + '</div>' +
+        '<div class="pct">' + pct + '% on this mixed practice</div>' +
+        '<button class="submit retake-btn">New mixed quiz</button>' +
+        '<button type="button" class="miss-btn">Back to tests</button>';
+      container.appendChild(banner);
+      banner.querySelector('.retake-btn').addEventListener('click', () => openMixSetup_());
+      banner.querySelector('.miss-btn').addEventListener('click', () => enterDashboard());
+      progressEl.textContent = 'Done';
+      document.getElementById('progressFill').style.width = '100%';
+    }
+
     function finishReview() {
       const left = missedCount_();
       container.innerHTML = '';
@@ -2905,6 +3074,7 @@
 
     function finishQuiz() {
       if (setKey === REVIEW_KEY_) { finishReview(); return; }
+      if (setKey === MIX_KEY_) { finishMix(); return; }
       clearProgress(setKey);
       const pct = Math.round((score / questions.length) * 100);
       const passed = pct >= PASS_THRESHOLD;

@@ -459,7 +459,8 @@ const API_FUNCTIONS_ = {
   adminGetMainGroups: adminGetMainGroups,
   adminSaveMainGroups: adminSaveMainGroups,
   adminEmailInfo: adminEmailInfo,
-  adminSendEmailBlast: adminSendEmailBlast
+  adminSendEmailBlast: adminSendEmailBlast,
+  getMixedSet: getMixedSet
 };
 
 function handleApiRequest_(action, argsJson) {
@@ -1917,16 +1918,10 @@ function getCompletedTestsForStudent_(studentId) {
   return result;
 }
 
-function getQuestionSet(setKey, token) {
-  requireMember_(token);
-  const sheetName = setKey;
-  if (RESERVED_SHEETS.indexOf(sheetName) !== -1 || !SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName)) {
-    throw new Error('Unknown question set: ' + setKey);
-  }
-
-  const data = getSheet_(sheetName).getDataRange().getValues();
+// A tab's rows as quiz questions, or null if it isn't laid out as a quiz.
+function parseQuestions_(data) {
   const layout = data.length ? deriveColumnLayout_(data[0]) : null;
-  if (!layout) throw new Error('Unknown question set: ' + setKey);
+  if (!layout) return null;
 
   const questions = [];
 
@@ -1953,6 +1948,63 @@ function getQuestionSet(setKey, token) {
       files: layout.files === -1 ? [] : parseFiles_(row[layout.files])
     });
   }
+  return questions;
+}
+
+// ---------- Mixed quiz ----------
+const MIX_MAX_QUESTIONS_ = 100;
+// Reading every tab would be slow, so a large choice of topics is narrowed to
+// this many, picked at random each time.
+const MIX_MAX_TOPICS_ = 40;
+
+function shuffle_(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = list[i]; list[i] = list[j]; list[j] = t;
+  }
+  return list;
+}
+
+// Random questions drawn from the chosen topics, spread as evenly as the
+// topics allow. Each carries the tab it came from, for mistakes and reports.
+function getMixedSet(setKeys, count, token) {
+  requireMember_(token);
+  const allowed = {};
+  topicSheetNames_().forEach(function (n) { allowed[n] = true; });
+  const seen = {};
+  const keys = (Array.isArray(setKeys) ? setKeys : []).filter(function (k) {
+    if (!allowed[k] || seen[k]) return false;
+    seen[k] = true;
+    return true;
+  });
+  if (!keys.length) throw new Error('Please choose at least one topic.');
+  const wanted = Math.max(1, Math.min(MIX_MAX_QUESTIONS_, Math.floor(Number(count)) || 25));
+
+  const chosen = shuffle_(keys).slice(0, MIX_MAX_TOPICS_);
+  const data = batchGetSheetValues_(chosen);
+  const piles = chosen.map(function (name) {
+    return shuffle_((parseQuestions_(data[name] || []) || []).map(function (q) { q.set = name; return q; }));
+  }).filter(function (p) { return p.length; });
+
+  const out = [];
+  while (out.length < wanted && piles.some(function (p) { return p.length; })) {
+    for (let i = 0; i < piles.length && out.length < wanted; i++) {
+      if (piles[i].length) out.push(piles[i].pop());
+    }
+  }
+  if (!out.length) throw new Error('No questions were found in those topics.');
+  return shuffle_(out);
+}
+
+function getQuestionSet(setKey, token) {
+  requireMember_(token);
+  const sheetName = setKey;
+  if (RESERVED_SHEETS.indexOf(sheetName) !== -1 || !SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName)) {
+    throw new Error('Unknown question set: ' + setKey);
+  }
+
+  const questions = parseQuestions_(getSheet_(sheetName).getDataRange().getValues());
+  if (!questions) throw new Error('Unknown question set: ' + setKey);
   return questions;
 }
 
