@@ -1698,8 +1698,20 @@
     'Delegation and Supervision': ['clip', 'Five rights of delegation and staff scope of practice.'],
     'Patient Admission, Transfer, and Discharge': ['clip', 'Admission data, handoff reports, and discharge teaching.']
   };
+  // Topics of the psychiatric category, by exact name.
+  const PSYCHIATRIC_LOOK_ = {
+    'Schizophrenia': ['brain', 'Hallucinations, delusions, antipsychotics, and safe care.'],
+    'Major Depressive Disorder': ['brain', 'Low mood, antidepressants, ECT, and suicide safety.'],
+    'Anxiety Disorders': ['brain', 'Panic, phobias, OCD, PTSD, and calming skills.'],
+    'Personality Disorders': ['brain', 'Clusters A, B, and C, limit setting, and boundaries.'],
+    'Suicide Precautions': ['brain', 'Risk assessment, safe rooms, and close observation.'],
+    'Crisis Intervention': ['brain', 'Types of crisis, first steps, disaster, and assault care.'],
+    'Defense Mechanisms': ['brain', 'Tell the mechanisms apart and respond to each one.'],
+    'Psychiatric Medications': ['pills', 'Actions, side effects, blood tests, and safe giving.'],
+    'Management of Aggressive Patients': ['brain', 'Warning signs, calming steps, and safe restraint.']
+  };
   function topicLook_(name) {
-    const known = [COMPREHENSIVE_LOOK_, FUNDAMENTALS_LOOK_].find(m => Object.prototype.hasOwnProperty.call(m, name));
+    const known = [COMPREHENSIVE_LOOK_, FUNDAMENTALS_LOOK_, PSYCHIATRIC_LOOK_].find(m => Object.prototype.hasOwnProperty.call(m, name));
     if (known) return { icon: TOPIC_ICONS[known[name][0]], desc: known[name][1] };
     const part = /^Part \d+ (.+)$/.exec(name);
     if (part) {
@@ -1740,6 +1752,7 @@
   };
   // First match wins; topics not listed keep the picture from topicLook_.
   const THUMB_RULES_ = [
+    [/psychiatric medication/i, 'pills'], [/crisis|aggressi/i, 'alert'], [/defense mechanism/i, 'shield'],
     [/cancer|oncolog|malignan|leukemia/i, 'ribbon'], [/handwash|hand hygiene/i, 'drop'], [/infection|asepsis|immun|safety and|patient safety/i, 'shield'],
     [/vital sign/i, 'thermo'], [/medication admin|10 rights/i, 'syringe'], [/documentation|charting/i, 'pen'],
     [/communication/i, 'chat'], [/position|admission|transfer|discharge/i, 'bed'], [/ethic|legal|professional standards/i, 'scale'],
