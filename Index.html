@@ -520,6 +520,23 @@
   .rep-actions button { border: 1.5px solid #1f6feb; border-radius: 10px; padding: 13px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: #fff; color: #1f6feb; }
   .rep-actions button[type="submit"] { background: #1f6feb; color: #fff; }
   .rep-actions button:disabled { opacity: 0.6; cursor: default; }
+  .sug-none { text-align: center; background: var(--card); border: 1px dashed #b9c7e6; border-radius: 12px; padding: 18px 16px; margin: 0 0 22px; font-size: 14px; color: var(--text); }
+  .sug-none[hidden] { display: none; }
+  .sug-none .sug-btn { margin-top: 12px; }
+  .sug-foot { text-align: center; margin: 6px 0 10px; }
+  .sug-btn { background: #fff; color: #1f6feb; border: 1px solid #c9d8f3; border-radius: 10px; padding: 11px 20px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .sug-btn:hover { background: #eef4ff; }
+  .sug-btn:focus-visible, .sug-have button:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
+  .sug-form select { width: 100%; background: #f1f3f8; border: 1px solid transparent; border-radius: 8px; padding: 12px; margin-top: 8px; font-family: inherit; font-size: 16px; color: inherit; }
+  .sug-have { background: #eef4ff; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+  .sug-have[hidden] { display: none; }
+  .sug-have button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 0; font: inherit; font-weight: 700; color: #1f6feb; cursor: pointer; }
+  .sug-thanks { text-align: center; }
+  .sug-thanks .rep-actions { grid-template-columns: 1fr; }
+  @media (max-width: 719px) {
+    #adminView .auth-tabs { flex-wrap: wrap; }
+    #adminView .auth-tab { flex: 1 0 33%; }
+  }
   .rep-text { font-size: 13.5px; color: var(--text); line-height: 1.45; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .admin-card .start.alert { background: var(--incorrect); color: #fff; margin-top: 0; }
   .admin-card .start.alert:hover { background: #8f1d17; }
@@ -913,9 +930,11 @@
     <div class="next-wrap" id="nextWrap" style="display:none;"></div>
     <div class="miss-wrap" id="missWrap" style="display:none;"></div>
     <input type="text" id="dashSearch" class="search-box dash-search" placeholder="Search all tests...">
+    <div class="sug-none" id="sugNone" hidden></div>
     <div class="path" id="categoryGrid">
       <div class="loading">Loading categories... Please wait (up to 5 minutes based on your internet speed).</div>
     </div>
+    <div class="sug-foot"><button type="button" class="sug-btn" id="sugOpen">Can't find your topic? Suggest it</button></div>
   </main>
   <button type="button" class="to-cats" id="toCatsBtn" aria-label="Back to categories" title="Back to categories">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
@@ -976,6 +995,7 @@
       <button type="button" class="auth-tab" id="adminTabQuestions">Questions</button>
       <button type="button" class="auth-tab" id="adminTabGroups">Categories</button>
       <button type="button" class="auth-tab" id="adminTabReports">Reports</button>
+      <button type="button" class="auth-tab" id="adminTabSuggest">Suggestions</button>
       <button type="button" class="auth-tab" id="adminTabEmail">Email</button>
     </div>
     <div id="adminMsg" class="adm-msg"></div>
@@ -1035,6 +1055,12 @@
     <div id="adminReportsPanel" class="auth-panel">
       <p class="adm-count">Mistakes reported by students. Correct the question, then mark the report as fixed.</p>
       <div id="repList"><div class="loading">Loading reports...</div></div>
+    </div>
+
+    <!-- ---- Topic suggestions ---- -->
+    <div id="adminSuggestPanel" class="auth-panel">
+      <p class="adm-count">Topics students asked for, most requested first. Students can't see this list.</p>
+      <div id="sugList"></div>
     </div>
 
     <!-- ---- Email updates ---- -->
@@ -1813,6 +1839,18 @@
           }).catch(() => {});
 
 
+          adminCall_('adminListSuggestions').then((list) => {
+            adminSuggestions = list;
+            paintSuggestCount_();
+            const fresh = list.filter((s) => s.status === 'New').length;
+            if (!fresh) return;
+            const btn = document.createElement('button');
+            btn.className = 'start';
+            btn.textContent = fresh + ' new topic suggestion' + (fresh === 1 ? '' : 's');
+            btn.addEventListener('click', () => { enterAdmin(); switchAdminTab_('suggestions'); });
+            panelCard.appendChild(btn);
+          }).catch(() => {});
+
           const maintenanceCard = document.createElement('div');
           maintenanceCard.className = 'test-card admin-card';
           maintenanceCard.style.marginBottom = '24px';
@@ -1948,8 +1986,26 @@
           return undefined; // everything completed
         }
 
+        // Every test already loaded, in all categories, for "do we have this?".
+        const allTests_ = () => orderedCategories.reduce((all, c) => all.concat(loaded[c] || []), []);
+        const suggest_ = (topic) => openSuggest_(topic, allTests_, orderedCategories);
+        document.getElementById('sugOpen').onclick = () => suggest_(dashSearch.value.trim());
+
+        function paintNone_(term) {
+          const box = document.getElementById('sugNone');
+          const cats = catsIn_(group);
+          const nothing = !!term && cats.every(c => loaded[c]) &&
+            !cats.some(c => loaded[c].some(t => (t.shortLabel || t.label).toLowerCase().indexOf(term) !== -1));
+          box.hidden = !nothing;
+          if (!nothing) return;
+          box.innerHTML = '<div>No ' + (group ? esc_(group) + ' ' : '') + 'test matches <b>' + esc_(dashSearch.value.trim()) + '</b>.</div>' +
+            '<button type="button" class="sug-btn">Suggest this topic</button>';
+          box.querySelector('button').addEventListener('click', () => suggest_(dashSearch.value.trim()));
+        }
+
         function paint_() {
           const term = dashSearch.value.trim().toLowerCase();
+          paintNone_(term);
           const next = findNext_();
           orderedCategories.forEach((cat) => {
             const list = loaded[cat];
@@ -2395,6 +2451,102 @@
   // ---------- Report a mistake ----------
   // The rationale is only listed once the question is answered, because it
   // gives the answer away.
+  // ---------- Suggest a topic ----------
+  function openSuggest_(topic, allTests, categories) {
+    const back = document.activeElement;
+    const el = document.createElement('div');
+    el.className = 'rep-modal';
+    el.innerHTML =
+      '<form class="rep-form sug-form" role="dialog" aria-modal="true" aria-labelledby="sugTitle" novalidate>' +
+        '<button type="button" class="rep-x" aria-label="Close">&times;</button>' +
+        '<h2 id="sugTitle">Suggest a topic</h2>' +
+        '<h3>What topic are you looking for?</h3>' +
+        '<input type="text" name="topic" maxlength="100" placeholder="e.g. Burns" aria-label="Topic">' +
+        '<div class="sug-have" aria-live="polite" hidden></div>' +
+        '<h3>Category (optional)</h3>' +
+        '<select name="category" aria-label="Category"><option value="">Not sure</option>' +
+          categories.map((c) => '<option>' + esc_(c) + '</option>').join('') + '</select>' +
+        '<h3>Anything to add? (optional)</h3>' +
+        '<textarea maxlength="500" aria-label="Note"></textarea>' +
+        '<p class="rep-err" role="alert"></p>' +
+        '<div class="rep-actions"><button type="button">Cancel</button><button type="submit">Send</button></div>' +
+      '</form>';
+    const form = el.querySelector('form');
+    const topicEl = form.querySelector('[name="topic"]');
+    const haveEl = form.querySelector('.sug-have');
+    const errEl = form.querySelector('.rep-err');
+    const send = form.querySelector('[type="submit"]');
+
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = '';
+      el.remove();
+      if (back && back.isConnected) back.focus();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab') return;
+      const stops = form.querySelectorAll('button:not(:disabled), input, select, textarea'); // keep Tab inside the form
+      const first = stops[0], last = stops[stops.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+
+    // Tests we already have whose name holds every word typed.
+    const showHave = () => {
+      const words = topicEl.value.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+      const found = !words.length ? [] : allTests().filter((t) => {
+        const name = (t.shortLabel || t.label).toLowerCase();
+        return words.every((w) => name.indexOf(w) !== -1);
+      }).slice(0, 4);
+      haveEl.hidden = !found.length;
+      haveEl.innerHTML = found.length ? '<div>We already have:</div>' : '';
+      found.forEach((t) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = (t.shortLabel || t.label) + ' (' + t.category + ') ›';
+        b.addEventListener('click', () => { close(); enterQuiz(t.key, t.label, t.shortLabel); });
+        haveEl.appendChild(b);
+      });
+    };
+    topicEl.value = String(topic || '').slice(0, 100);
+    topicEl.addEventListener('input', showHave);
+    showHave();
+
+    document.addEventListener('keydown', onKey, true);
+    form.querySelector('.rep-x').addEventListener('click', close);
+    form.querySelector('.rep-actions button').addEventListener('click', close);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const wanted = topicEl.value.trim();
+      errEl.textContent = wanted.length < 3 ? 'Please enter the topic you are looking for.' : '';
+      if (errEl.textContent) { topicEl.focus(); return; }
+      send.disabled = true;
+      send.textContent = 'Sending...';
+      callServer_('submitTopicSuggestion', {
+        token: student.sessionToken, topic: wanted,
+        category: form.querySelector('select').value, note: form.querySelector('textarea').value
+      }).then((res) => {
+        form.classList.add('sug-thanks');
+        form.innerHTML = '<h2 id="sugTitle">Thank you!</h2><p>' +
+          (res && res.already ? 'You already suggested this topic, and it is on our list.' : 'Your suggestion was sent. We review suggestions regularly.') +
+          '</p><div class="rep-actions"><button type="submit">Close</button></div>';
+        const done = form.querySelector('button');
+        done.type = 'button';
+        done.addEventListener('click', close);
+        done.focus();
+      }).catch((err) => {
+        send.disabled = false;
+        send.textContent = 'Send';
+        errEl.textContent = String((err && err.message) || 'Could not send. Please try again.').replace(/^(Error|Exception):\s*/, '');
+      });
+    });
+
+    document.body.style.overflow = 'hidden';
+    document.body.appendChild(el);
+    topicEl.focus();
+  }
+
   function openReport_(q, setKey, answered, onSent) {
     const back = document.activeElement;
     const el = document.createElement('div');
@@ -2856,7 +3008,8 @@
     questions: { tab: $a('adminTabQuestions'), panel: $a('adminQuestionsPanel') },
     reports: { tab: $a('adminTabReports'), panel: $a('adminReportsPanel') },
     email: { tab: $a('adminTabEmail'), panel: $a('adminEmailPanel') },
-    groups: { tab: $a('adminTabGroups'), panel: $a('adminGroupsPanel') }
+    groups: { tab: $a('adminTabGroups'), panel: $a('adminGroupsPanel') },
+    suggestions: { tab: $a('adminTabSuggest'), panel: $a('adminSuggestPanel') }
   };
   let adminTopics = null;
 
@@ -2870,6 +3023,7 @@
     if (name === 'reports') loadReports_();
     if (name === 'email') loadEmailInfo_();
     if (name === 'groups') loadMainGroups_();
+    if (name === 'suggestions') loadSuggestions_();
   }
   adminTabs.members.tab.addEventListener('click', () => switchAdminTab_('members'));
   adminTabs.questions.tab.addEventListener('click', () => switchAdminTab_('questions'));
@@ -3050,6 +3204,67 @@
   let mailInfo = null;
   let mailArmTimer = null;
   adminTabs.email.tab.addEventListener('click', () => switchAdminTab_('email'));
+
+  // ---------- Suggestions tab: topics students asked for ----------
+  let adminSuggestions = [];
+  adminTabs.suggestions.tab.addEventListener('click', () => switchAdminTab_('suggestions'));
+
+  function loadSuggestions_() {
+    $a('sugList').innerHTML = '<div class="loading">Loading suggestions...</div>';
+    adminCall_('adminListSuggestions').then((list) => {
+      adminSuggestions = list;
+      renderSuggestions_();
+    }).catch((err) => {
+      $a('sugList').innerHTML = '';
+      adminErr_(err);
+    });
+  }
+
+  function paintSuggestCount_() {
+    const fresh = adminSuggestions.filter((s) => s.status === 'New').length;
+    adminTabs.suggestions.tab.textContent = 'Suggestions' + (fresh ? ' (' + fresh + ')' : '');
+  }
+
+  function renderSuggestions_() {
+    paintSuggestCount_();
+    const el = $a('sugList');
+    el.innerHTML = '';
+    if (!adminSuggestions.length) {
+      el.innerHTML = '<p style="text-align:center;color:#6b7a76;">No topics suggested yet.</p>';
+      return;
+    }
+    const statuses = ['New', 'Planned', 'Done', 'Declined'];
+    statuses.forEach((status) => {
+      const rows = adminSuggestions.filter((s) => s.status === status);
+      if (!rows.length) return;
+      const h = document.createElement('div');
+      h.className = 'adm-cat';
+      h.textContent = status + ' (' + rows.length + ')';
+      el.appendChild(h);
+      rows.forEach((s) => {
+        const card = document.createElement('div');
+        card.className = 'adm-item';
+        card.innerHTML =
+          '<div class="adm-row"><div style="min-width:0;">' +
+            '<div class="adm-name">' + esc_(s.topic) + '</div>' +
+            '<div class="adm-sub">' + (s.category ? esc_(s.category) + ' · ' : '') + 'Last asked ' + esc_(s.date) + '</div>' +
+          '</div><span class="pill ' + (s.votes > 1 ? 'ok' : 'gray') + '">' + s.votes + ' student' + (s.votes === 1 ? '' : 's') + '</span></div>' +
+          (s.notes ? '<div class="rep-text">' + esc_(s.notes) + '</div>' : '') +
+          '<div class="adm-actions">' + statuses.filter((x) => x !== status).map((x) =>
+            '<button type="button" class="mini-btn' + (status === 'New' && x === 'Planned' ? ' primary' : '') + '" data-status="' + x + '">' +
+            (x === 'New' ? 'Move to New' : 'Mark ' + x) + '</button>').join('') + '</div>';
+        const btns = Array.from(card.querySelectorAll('[data-status]'));
+        btns.forEach((btn) => btn.addEventListener('click', () => {
+          btns.forEach((b) => { b.disabled = true; });
+          adminCall_('adminSetSuggestionStatus', s.id, btn.dataset.status).then(() => {
+            s.status = btn.dataset.status;
+            renderSuggestions_();
+          }).catch((err) => { btns.forEach((b) => { b.disabled = false; }); adminErr_(err); });
+        }));
+        el.appendChild(card);
+      });
+    });
+  }
 
   // ---------- Categories tab: sort quiz categories into the main categories ----------
   adminTabs.groups.tab.addEventListener('click', () => switchAdminTab_('groups'));

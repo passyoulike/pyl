@@ -1,7 +1,7 @@
 // Quiz sets are discovered automatically from the spreadsheet's tabs — add a
 // new tab and it appears in the app with no code changes required. Everything
 // except these reserved sheets is treated as a quiz set.
-const RESERVED_SHEETS = ['Members', 'Quiz Results', 'Contact Us', 'Email', 'Mistake Reports'];
+const RESERVED_SHEETS = ['Members', 'Quiz Results', 'Contact Us', 'Email', 'Mistake Reports', 'Topic Suggestions'];
 
 // Non-quiz utility/admin tabs that have accumulated in the spreadsheet (a
 // pivot table, a roster, duplicated backup copies, etc.) — excluded by name
@@ -427,6 +427,7 @@ const API_FUNCTIONS_ = {
   getTestPhoto: getTestPhoto,
   getRationaleFile: getRationaleFile,
   submitMistakeReport: submitMistakeReport,
+  submitTopicSuggestion: submitTopicSuggestion,
   saveResult: saveResult,
   getResultsSummary: getResultsSummary,
   getMaintenanceStatus: getMaintenanceStatus,
@@ -453,6 +454,8 @@ const API_FUNCTIONS_ = {
   adminDeleteRationaleFile: adminDeleteRationaleFile,
   adminListReports: adminListReports,
   adminSetReportFixed: adminSetReportFixed,
+  adminListSuggestions: adminListSuggestions,
+  adminSetSuggestionStatus: adminSetSuggestionStatus,
   adminGetMainGroups: adminGetMainGroups,
   adminSaveMainGroups: adminSaveMainGroups,
   adminEmailInfo: adminEmailInfo,
@@ -1280,6 +1283,115 @@ function adminDeleteRationaleFile(adminToken, sheetName, row, expectedQuestion, 
     const f = findFile_(sheet, id);
     if (f) sheet.deleteRow(f.row);
     return { ok: true };
+  });
+}
+
+// ---------- Topic suggestions ----------
+// Students ask for a topic they can't find. One row per topic in the "Topic
+// Suggestions" tab (created on the first one); the same topic from another
+// student adds a vote. Only admins can see them.
+const SUGGESTIONS_SHEET_ = 'Topic Suggestions';
+const SUGGESTION_HEADERS_ = ['ID', 'First asked', 'Last asked', 'Status', 'Topic', 'Category', 'Votes', 'Students', 'Notes'];
+const SUGGESTION_STATUSES_ = ['New', 'Planned', 'Done', 'Declined'];
+const SUGGESTIONS_PER_DAY_ = 3; // per student
+
+// "Heart-Failure " and "heart failure" are the same topic.
+function suggestionKey_(topic) {
+  return String(topic).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function submitTopicSuggestion(suggestion) {
+  const s = suggestion || {};
+  const member = requireMember_(s.token);
+  const text = function (v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
+  const topic = text(s.topic, 100);
+  const note = text(s.note, 500);
+  const category = CATEGORY_ORDER.indexOf(s.category) !== -1 ? s.category : '';
+  const key = suggestionKey_(topic);
+  if (key.length < 3) throw new Error('Please enter the topic you are looking for.');
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName(SUGGESTIONS_SHEET_);
+    if (!sheet) {
+      sheet = ss.insertSheet(SUGGESTIONS_SHEET_, ss.getSheets().length);
+      sheet.getRange(1, 1, 1, SUGGESTION_HEADERS_.length).setValues([SUGGESTION_HEADERS_]).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    }
+    const last = sheet.getLastRow();
+    const rows = last > 1 ? sheet.getRange(2, 1, last - 1, SUGGESTION_HEADERS_.length).getValues() : [];
+    // The Students cell holds one "id|date" line per vote.
+    const votes = rows.map(function (r) {
+      return String(r[7]).split('\n').filter(Boolean).map(function (line) {
+        const cut = line.lastIndexOf('|');
+        return { id: line.slice(0, cut).toLowerCase(), day: line.slice(cut + 1) };
+      });
+    });
+    const me = member.id.toLowerCase();
+    // A topic marked Done can be asked for again; that starts a new row.
+    const at = rows.findIndex(function (r) { return r[3] !== 'Done' && suggestionKey_(r[4]) === key; });
+    if (at !== -1 && votes[at].some(function (v) { return v.id === me; })) return { ok: true, already: true };
+
+    const now = new Date();
+    const today = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    const usedToday = votes.reduce(function (n, list) {
+      return n + list.filter(function (v) { return v.id === me && v.day === today; }).length;
+    }, 0);
+    if (usedToday >= SUGGESTIONS_PER_DAY_) {
+      throw new Error('You can suggest ' + SUGGESTIONS_PER_DAY_ + ' topics a day. Please try again tomorrow.');
+    }
+
+    const vote = member.id + '|' + today;
+    const noteLine = note ? (member.name || member.id) + ': ' + note : '';
+    if (at !== -1) {
+      const r = rows[at];
+      const notes = [String(r[8]), noteLine].filter(Boolean).join('\n').slice(0, 20000);
+      sheet.getRange(at + 2, 3).setValue(now);
+      sheet.getRange(at + 2, 6, 1, 4).setValues([[
+        r[5] || category, votes[at].length + 1, plainText_(String(r[7]) + '\n' + vote), plainText_(notes)
+      ]]);
+    } else {
+      const row = last + 1;
+      if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+      sheet.getRange(row, 1, 1, SUGGESTION_HEADERS_.length).setValues([[
+        's' + Utilities.getUuid(), now, now, 'New', plainText_(topic), category, 1, plainText_(vote), plainText_(noteLine)
+      ]]);
+    }
+    return { ok: true };
+  });
+}
+
+function adminListSuggestions(adminToken) {
+  requireAdmin_(adminToken);
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SUGGESTIONS_SHEET_);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, SUGGESTION_HEADERS_.length).getValues().filter(function (r) {
+    return r[0];
+  }).map(function (r) {
+    const date = new Date(r[2]);
+    const time = date.getTime() || 0;
+    return {
+      id: String(r[0]), time: time,
+      date: time ? Utilities.formatDate(date, Session.getScriptTimeZone(), 'MMM d, yyyy') : '',
+      status: SUGGESTION_STATUSES_.indexOf(r[3]) !== -1 ? r[3] : 'New',
+      topic: String(r[4]), category: String(r[5]), votes: Number(r[6]) || 1, notes: String(r[8])
+    };
+  }).sort(function (a, b) { return b.votes - a.votes || b.time - a.time; });
+}
+
+function adminSetSuggestionStatus(adminToken, id, status) {
+  requireAdmin_(adminToken);
+  if (SUGGESTION_STATUSES_.indexOf(status) === -1) throw new Error('Unknown status.');
+  return withLock_(function () {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SUGGESTIONS_SHEET_);
+    const ids = sheet ? sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues() : [];
+    for (let i = 1; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        sheet.getRange(i + 1, 4).setValue(status);
+        return { ok: true };
+      }
+    }
+    throw new Error('That suggestion no longer exists. Reload the list.');
   });
 }
 
