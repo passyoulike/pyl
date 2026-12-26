@@ -779,6 +779,7 @@
       <li>Prioritization, Delegation and Assignment</li>
       <li>Comprehensive review with notes on every rationale</li>
       <li>Fundamentals in Nursing, with notes on every rationale</li>
+      <li>Pharmacologic Nursing, drug by drug, with notes on every rationale</li>
       <li>Your place is saved, so you can resume any test</li>
       <li>5-month free trial for new members</li>
     </ul>
@@ -1109,6 +1110,7 @@
             <option>Prioritization, Delegation and Assignment</option>
             <option>Comprehensive</option>
             <option>Fundamentals in Nursing</option>
+            <option>Pharmacologic Nursing</option>
           </select>
           <label class="adm-label" for="qNewTopicName">Topic name</label>
           <input type="text" id="qNewTopicName" placeholder="e.g. Hematology" required>
@@ -1250,7 +1252,7 @@
   let currentTitle = '';
   let currentCategory = null;
 
-  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive', 'Fundamentals in Nursing'];
+  const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive', 'Fundamentals in Nursing', 'Pharmacologic Nursing'];
   // Main categories shown as boxes at the top; an admin sorts the categories into them.
   const MAIN_GROUPS = ['Immersion', 'College', 'PNLE', 'NCLEX'];
   const PASS_THRESHOLD = 75; // percent score needed to pass a test
@@ -1722,6 +1724,22 @@
     'Delegation and Supervision': ['clip', 'Five rights of delegation and staff scope of practice.'],
     'Patient Admission, Transfer, and Discharge': ['clip', 'Admission data, handoff reports, and discharge teaching.']
   };
+  // Topics of the pharmacology category, by exact name.
+  const PHARMACOLOGY_LOOK_ = {
+    'Cardiovascular Drugs': ['heart', 'BP drugs, nitrates, digoxin, statins, and rhythm drugs.'],
+    'Diuretics': ['kidney', 'Loop, thiazide, potassium-sparing, and osmotic diuretics.'],
+    'Anticoagulants and Hematological Drugs': ['blood', 'Heparin, warfarin, clot busters, iron, and B12.'],
+    'Antibiotics and Antimicrobials': ['pills', 'Antibiotic groups, TB drugs, allergy, and resistance.'],
+    'Antidiabetic and Endocrine Drugs': ['pills', 'Insulin, tablets for diabetes, thyroid, and steroids.'],
+    'Respiratory Drugs': ['lungs', 'Inhalers, theophylline, mucus and cough drugs.'],
+    'Central Nervous System Drugs': ['brain', 'Seizure, mood, psychosis, Parkinson, and sleep drugs.'],
+    'Analgesics and Anti-inflammatory Drugs': ['pills', 'Paracetamol, NSAIDs, opioids, steroids, and gout drugs.'],
+    'Gastrointestinal Drugs': ['pills', 'Acid, nausea, diarrhea, laxative, and enzyme drugs.'],
+    'Obstetric and Gynecological Drugs': ['pills', 'Oxytocin, magnesium, Anti-D, and birth control.'],
+    'Pediatric Pharmacology': ['pills', 'Doses by weight, vaccines, and safe drug giving for children.'],
+    'Emergency and Critical Care Drugs': ['heart', 'Code drugs, vasopressors, and antidotes.'],
+    'Immunological and Antineoplastic Drugs': ['blood', 'Transplant drugs, chemotherapy safety, and antibodies.']
+  };
   // Topics of the psychiatric category, by exact name.
   const PSYCHIATRIC_LOOK_ = {
     'Schizophrenia': ['brain', 'Hallucinations, delusions, antipsychotics, and safe care.'],
@@ -1735,7 +1753,7 @@
     'Management of Aggressive Patients': ['brain', 'Warning signs, calming steps, and safe restraint.']
   };
   function topicLook_(name) {
-    const known = [COMPREHENSIVE_LOOK_, FUNDAMENTALS_LOOK_, PSYCHIATRIC_LOOK_].find(m => Object.prototype.hasOwnProperty.call(m, name));
+    const known = [COMPREHENSIVE_LOOK_, FUNDAMENTALS_LOOK_, PHARMACOLOGY_LOOK_, PSYCHIATRIC_LOOK_].find(m => Object.prototype.hasOwnProperty.call(m, name));
     if (known) return { icon: TOPIC_ICONS[known[name][0]], desc: known[name][1] };
     const part = /^Part \d+ (.+)$/.exec(name);
     if (part) {
