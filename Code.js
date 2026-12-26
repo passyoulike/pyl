@@ -453,6 +453,8 @@ const API_FUNCTIONS_ = {
   adminDeleteRationaleFile: adminDeleteRationaleFile,
   adminListReports: adminListReports,
   adminSetReportFixed: adminSetReportFixed,
+  adminGetMainGroups: adminGetMainGroups,
+  adminSaveMainGroups: adminSaveMainGroups,
   adminEmailInfo: adminEmailInfo,
   adminSendEmailBlast: adminSendEmailBlast
 };
@@ -783,6 +785,47 @@ function adminAddMember(adminToken, fields) {
     const row = appendMemberRow_(sheet, email, name, password, status, trialEnd);
     return memberFromRow_(sheet.getRange(row, 1, 1, 8).getValues()[0]);
   });
+}
+
+// ---------- Main categories (Immersion, College, PNLE, NCLEX) ----------
+// Which main categories each quiz category belongs to, as { category: [names] }.
+// A category can be in several. Kept in Script Properties, like maintenance mode.
+const MAIN_GROUPS_ = ['Immersion', 'College', 'PNLE', 'NCLEX'];
+const MAIN_GROUPS_KEY_ = 'CATEGORY_GROUPS';
+
+function cleanMainGroups_(map) {
+  const clean = {};
+  CATEGORY_ORDER.forEach(function (cat) {
+    const picked = map && Array.isArray(map[cat]) ? map[cat] : [];
+    clean[cat] = MAIN_GROUPS_.filter(function (g) { return picked.indexOf(g) !== -1; });
+  });
+  return clean;
+}
+
+function mainGroupMap_() {
+  let saved = null;
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(MAIN_GROUPS_KEY_)); } catch (e) { /* unreadable: nothing sorted */ }
+  return cleanMainGroups_(saved);
+}
+
+function adminGetMainGroups(adminToken) {
+  requireAdmin_(adminToken);
+  const map = mainGroupMap_();
+  const counts = {};
+  categoryCounts_().forEach(function (s) { counts[s.category] = s.testCount; });
+  return {
+    groups: MAIN_GROUPS_,
+    categories: CATEGORY_ORDER.map(function (cat) {
+      return { category: cat, testCount: counts[cat] || 0, groups: map[cat] };
+    })
+  };
+}
+
+function adminSaveMainGroups(adminToken, map) {
+  requireAdmin_(adminToken);
+  if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('Nothing to save. Please reload the page and try again.');
+  PropertiesService.getScriptProperties().setProperty(MAIN_GROUPS_KEY_, JSON.stringify(cleanMainGroups_(map)));
+  return adminGetMainGroups(adminToken);
 }
 
 // ---------- Admin: questions ----------
@@ -1638,7 +1681,16 @@ function getTestListForStudent(token) {
 // the category actually being opened — the dashboard no longer pays for
 // categories the student never clicks into.
 
+// Each category's main groups are added on every call, outside the cache, so an
+// admin's change shows on the student's next page load.
 function getCategorySummary() {
+  const map = mainGroupMap_();
+  return categoryCounts_().map(function (s) {
+    return { category: s.category, testCount: s.testCount, groups: map[s.category] || [] };
+  });
+}
+
+function categoryCounts_() {
   const cache = CacheService.getScriptCache();
   const cacheKey = 'categorySummary';
   const cached = cache.get(cacheKey);

@@ -364,7 +364,35 @@
     font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); white-space: nowrap;
   }
   .cat-tab:hover { color: #1f6feb; }
+  /* ---------- Main categories (Immersion, College, PNLE, NCLEX) ---------- */
+  .mgroups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 24px; }
+  .mgroups[hidden] { display: none; }
+  .mgroup {
+    background: var(--card); border: 2px solid #dde5e2; border-radius: 14px; padding: 16px 12px; cursor: pointer;
+    font: inherit; color: var(--text); text-align: center; box-shadow: 0 4px 16px rgba(20,30,60,0.06);
+  }
+  .mgroup b { display: block; font-size: 17px; font-weight: 800; line-height: 1.25; }
+  .mgroup span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .mgroup:hover { border-color: #1f6feb; }
+  .mgroup:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
+  .mgroup.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .mgroup.active span { color: #fff; }
+  .mgroup.all { grid-column: 1 / -1; padding: 11px 12px; }
+  .mg-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .mg-check {
+    display: flex; align-items: center; gap: 8px; border: 1px solid #cfd8d4; border-radius: 8px; padding: 10px 12px;
+    font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer;
+  }
+  .mg-check input { -webkit-appearance: auto; appearance: auto; opacity: 1; position: static; flex: 0 0 18px; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #1f6feb; cursor: pointer; }
+  .mg-check:has(input:checked) { background: #eef4ff; border-color: #1f6feb; }
+  @media (min-width: 720px) {
+    .mgroups { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+    .mgroup.all { grid-column: auto; padding: 16px 12px; }
+    .mg-checks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cat-tabs { flex-wrap: wrap; row-gap: 0; }
+  }
   .sec { margin-bottom: 38px; scroll-margin-top: 16px; }
+  .sec[hidden], .cat-tab[hidden] { display: none; }
   .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-bottom: 14px; }
   .sec-title { font-size: 19px; font-weight: 800; color: var(--text); margin: 0; line-height: 1.25; }
   .sec-count { font-size: 12.5px; color: var(--muted); }
@@ -866,6 +894,7 @@
       <h1 id="welcomeMsg">Welcome!</h1>
       <p>Choose a category to begin.</p>
     </div>
+    <div class="mgroups" id="mainGroups" role="group" aria-label="Main categories" hidden></div>
     <div id="trialBannerDash"></div>
     <div id="adminSlot"></div>
     <div class="next-wrap" id="nextWrap" style="display:none;"></div>
@@ -929,6 +958,7 @@
     <div class="auth-tabs" style="margin-top:0;">
       <button type="button" class="auth-tab active" id="adminTabMembers">Members</button>
       <button type="button" class="auth-tab" id="adminTabQuestions">Questions</button>
+      <button type="button" class="auth-tab" id="adminTabGroups">Categories</button>
       <button type="button" class="auth-tab" id="adminTabReports">Reports</button>
       <button type="button" class="auth-tab" id="adminTabEmail">Email</button>
     </div>
@@ -980,6 +1010,12 @@
     </div>
 
     <!-- ---- Mistake reports ---- -->
+    <div id="adminGroupsPanel" class="auth-panel">
+      <p class="adm-count">Tick where each category belongs. A category can be in more than one. Students see a box at the top of their page for each main category that has at least one tick.</p>
+      <div id="mgList"></div>
+      <div class="adm-actions"><button type="button" class="mini-btn primary" id="mgSave" disabled>Save changes</button></div>
+    </div>
+
     <div id="adminReportsPanel" class="auth-panel">
       <p class="adm-count">Mistakes reported by students. Correct the question, then mark the report as fixed.</p>
       <div id="repList"><div class="loading">Loading reports...</div></div>
@@ -1113,7 +1149,7 @@
   // withSuccessHandler/withFailureHandler/<fnName>(...) chain so none of the
   // call sites below needed to change.
   const API_BASE = 'https://script.google.com/macros/s/AKfycbyEwhM7UM-dZVi4P_UtLGPBohGTxoSU-S5sIXoxVIlaTTMWqcprN4hJK6dJ-ejwPhG2/exec';
-  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'getTestThumbs', 'getTestPhotos', 'getTestPhoto', 'getRationaleFile', 'submitMistakeReport', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic', 'adminAddPhoto', 'adminDeletePhoto', 'adminSetCoverPhoto', 'adminAddRationaleFile', 'adminDeleteRationaleFile', 'adminListReports', 'adminSetReportFixed', 'adminEmailInfo', 'adminSendEmailBlast'];
+  const API_METHODS = ['authenticate', 'registerMember', 'getTestListForStudent', 'getCategorySummary', 'getTestsForCategory', 'getQuestionSet', 'getTestThumbs', 'getTestPhotos', 'getTestPhoto', 'getRationaleFile', 'submitMistakeReport', 'saveResult', 'getResultsSummary', 'getMaintenanceStatus', 'setMaintenanceMode', 'requestPasswordReset', 'resetPasswordWithCode', 'submitContactRequest', 'adminLogout', 'adminListMembers', 'adminSaveMember', 'adminDeleteMember', 'adminAddMember', 'adminListTopics', 'adminGetQuestions', 'adminSaveQuestion', 'adminDeleteQuestion', 'adminCreateTopic', 'adminAddPhoto', 'adminDeletePhoto', 'adminSetCoverPhoto', 'adminAddRationaleFile', 'adminDeleteRationaleFile', 'adminListReports', 'adminSetReportFixed', 'adminGetMainGroups', 'adminSaveMainGroups', 'adminEmailInfo', 'adminSendEmailBlast'];
   function makeApiRunner_() {
     let successFn = null;
     let failureFn = null;
@@ -1165,6 +1201,8 @@
   let currentCategory = null;
 
   const CATEGORY_ORDER = ['MCN - Maternal & Child', 'Medical Surgical Nursing', 'Pediatric', 'Psychiatric Nursing', 'Prioritization, Delegation and Assignment', 'Comprehensive', 'Fundamentals in Nursing'];
+  // Main categories shown as boxes at the top; an admin sorts the categories into them.
+  const MAIN_GROUPS = ['Immersion', 'College', 'PNLE', 'NCLEX'];
   const PASS_THRESHOLD = 75; // percent score needed to pass a test
 
   const loginView = document.getElementById('loginView');
@@ -1806,7 +1844,8 @@
         }
 
         const byCategory = {};
-        summary.forEach(s => { byCategory[s.category] = s.testCount; });
+        const groupsOf = {};
+        summary.forEach(s => { byCategory[s.category] = s.testCount; groupsOf[s.category] = s.groups || []; });
 
         const orderedCategories = CATEGORY_ORDER.filter(c => byCategory[c] !== undefined).concat(
           Object.keys(byCategory).filter(c => CATEGORY_ORDER.indexOf(c) === -1)
@@ -1817,6 +1856,8 @@
         const sections = {};
         const counts = {};
         const moreBtns = {};
+        const secEls = {};
+        const tabEls = {};
         const tabs = document.createElement('div');
         tabs.className = 'cat-tabs';
         grid.appendChild(tabs);
@@ -1829,6 +1870,7 @@
             '<div class="sec-list"><div class="sec-loading">Loading tests...</div></div>' +
             '<button type="button" class="sec-more" hidden></button>';
           grid.appendChild(sec);
+          secEls[cat] = sec;
           moreBtns[cat] = sec.querySelector('.sec-more');
           moreBtns[cat].addEventListener('click', () => {
             expandedCategories[cat] = !expandedCategories[cat];
@@ -1843,15 +1885,53 @@
           tab.textContent = cat;
           tab.addEventListener('click', () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' }));
           tabs.appendChild(tab);
+          tabEls[cat] = tab;
         });
+
+        // Main category boxes. The chosen one is remembered per student in this browser.
+        const groupBox = document.getElementById('mainGroups');
+        const usedGroups = MAIN_GROUPS.filter(g => orderedCategories.some(c => groupsOf[c].indexOf(g) !== -1));
+        const groupKey = 'npq_main_group_' + student.id;
+        let group = '';
+        try { group = localStorage.getItem(groupKey) || ''; } catch (e) { /* start on all */ }
+        if (usedGroups.indexOf(group) === -1) group = '';
+        const catsIn_ = (g) => g ? orderedCategories.filter(c => groupsOf[c].indexOf(g) !== -1) : orderedCategories;
+
+        function paintGroups_() {
+          groupBox.hidden = !usedGroups.length;
+          groupBox.innerHTML = '';
+          (usedGroups.length ? [''].concat(usedGroups) : []).forEach((g) => {
+            const n = catsIn_(g).reduce((sum, c) => sum + byCategory[c], 0);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'mgroup' + (g ? '' : ' all') + (g === group ? ' active' : '');
+            btn.setAttribute('aria-pressed', String(g === group));
+            btn.innerHTML = '<b>' + (esc_(g) || 'All') + '</b><span>' + n + ' test' + (n === 1 ? '' : 's') + '</span>';
+            btn.addEventListener('click', () => {
+              group = g;
+              try { localStorage.setItem(groupKey, g); } catch (e) { /* just not remembered */ }
+              paintGroups_();
+              paint_();
+              groupBox.querySelector('.active').focus({ preventScroll: true });
+            });
+            groupBox.appendChild(btn);
+          });
+          const shownCats = catsIn_(group);
+          orderedCategories.forEach((c) => {
+            secEls[c].hidden = tabEls[c].hidden = shownCats.indexOf(c) === -1;
+          });
+          document.getElementById('dashSearch').placeholder = group ? 'Search ' + group + ' tests...' : 'Search all tests...';
+        }
+        paintGroups_();
 
         const loaded = {};
         const nextWrap = document.getElementById('nextWrap');
         const dashSearch = document.getElementById('dashSearch');
 
         function findNext_() {
-          for (let i = 0; i < orderedCategories.length; i++) {
-            const list = loaded[orderedCategories[i]];
+          const cats = catsIn_(group);
+          for (let i = 0; i < cats.length; i++) {
+            const list = loaded[cats[i]];
             if (!list) return null; // still loading; decide once everything is in
             const byName = list.slice().sort(testSort_);
             for (let j = 0; j < byName.length; j++) {
@@ -1859,8 +1939,8 @@
               if (saved && saved.index > 0 && !byName[j].completed) return byName[j];
             }
           }
-          for (let i = 0; i < orderedCategories.length; i++) {
-            const byName = loaded[orderedCategories[i]].slice().sort(testSort_);
+          for (let i = 0; i < cats.length; i++) {
+            const byName = loaded[cats[i]].slice().sort(testSort_);
             for (let j = 0; j < byName.length; j++) if (!byName[j].completed) return byName[j];
           }
           return undefined; // everything completed
@@ -1933,7 +2013,7 @@
             });
           });
 
-          if (next === null) return;
+          if (next === null) { nextWrap.style.display = 'none'; return; }
           nextWrap.style.display = 'block';
           if (next === undefined) {
             nextWrap.innerHTML = '<button class="next-btn done" type="button">All tests completed &#127881;</button>' +
@@ -2770,7 +2850,8 @@
     members: { tab: $a('adminTabMembers'), panel: $a('adminMembersPanel') },
     questions: { tab: $a('adminTabQuestions'), panel: $a('adminQuestionsPanel') },
     reports: { tab: $a('adminTabReports'), panel: $a('adminReportsPanel') },
-    email: { tab: $a('adminTabEmail'), panel: $a('adminEmailPanel') }
+    email: { tab: $a('adminTabEmail'), panel: $a('adminEmailPanel') },
+    groups: { tab: $a('adminTabGroups'), panel: $a('adminGroupsPanel') }
   };
   let adminTopics = null;
 
@@ -2783,6 +2864,7 @@
     if (name === 'questions' && adminTopics === null) loadTopics_();
     if (name === 'reports') loadReports_();
     if (name === 'email') loadEmailInfo_();
+    if (name === 'groups') loadMainGroups_();
   }
   adminTabs.members.tab.addEventListener('click', () => switchAdminTab_('members'));
   adminTabs.questions.tab.addEventListener('click', () => switchAdminTab_('questions'));
@@ -2963,6 +3045,53 @@
   let mailInfo = null;
   let mailArmTimer = null;
   adminTabs.email.tab.addEventListener('click', () => switchAdminTab_('email'));
+
+  // ---------- Categories tab: sort quiz categories into the main categories ----------
+  adminTabs.groups.tab.addEventListener('click', () => switchAdminTab_('groups'));
+
+  function paintMainGroups_(res) {
+    $a('mgList').innerHTML = res.categories.map((c) =>
+      '<div class="adm-item" role="group" aria-label="' + esc_(c.category) + '"><div class="adm-name">' + esc_(c.category) + '</div>' +
+      '<div class="adm-sub">' + c.testCount + ' practice test' + (c.testCount === 1 ? '' : 's') + '</div>' +
+      '<div class="mg-checks">' + res.groups.map((g) =>
+        '<label class="mg-check"><input type="checkbox" data-cat="' + esc_(c.category) + '" value="' + esc_(g) + '"' +
+        (c.groups.indexOf(g) !== -1 ? ' checked' : '') + '>' + esc_(g) + '</label>').join('') +
+      '</div></div>').join('');
+    $a('mgSave').disabled = true;
+  }
+
+  function loadMainGroups_() {
+    $a('mgList').innerHTML = '<div class="sec-loading">Loading categories...</div>';
+    $a('mgSave').disabled = true;
+    adminCall_('adminGetMainGroups').then(paintMainGroups_).catch((err) => {
+      $a('mgList').innerHTML = '';
+      adminMsg_((err && err.message) || 'Could not load the categories.', 'err');
+    });
+  }
+
+  $a('mgList').addEventListener('change', () => { $a('mgSave').disabled = false; });
+
+  $a('mgSave').addEventListener('click', () => {
+    const boxes = Array.from($a('mgList').querySelectorAll('input[type=checkbox]'));
+    const map = {};
+    boxes.forEach((b) => {
+      const cat = b.dataset.cat;
+      if (!map[cat]) map[cat] = [];
+      if (b.checked) map[cat].push(b.value);
+      b.disabled = true;
+    });
+    const btn = $a('mgSave');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    adminCall_('adminSaveMainGroups', map).then((res) => {
+      paintMainGroups_(res);
+      adminMsg_('Saved. Students see the change the next time they open their page.', 'ok');
+    }).catch((err) => {
+      boxes.forEach((b) => { b.disabled = false; });
+      btn.disabled = false;
+      adminMsg_((err && err.message) || 'Could not save. Please try again.', 'err');
+    }).then(() => { btn.textContent = 'Save changes'; });
+  });
 
   function mailDisarm_() {
     clearTimeout(mailArmTimer);
