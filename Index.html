@@ -683,6 +683,24 @@
   .miss-btn:hover { background: #fdecea; }
   .result-banner .miss-btn { display: block; margin: 12px auto 0; }
   .mini-btn.primary.armed { background: var(--incorrect); border-color: var(--incorrect); }
+
+  /* ---------- Card thumbnails ---------- */
+  .tart { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 8px 10px; text-align: left; }
+  .tart svg { position: absolute; z-index: 0; right: -6px; top: -4px; width: 74px; height: 74px; opacity: 0.38; }
+  .tart i { position: relative; z-index: 1; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
+  .tart b {
+    position: relative; z-index: 1; font-size: 14px; font-weight: 800; line-height: 1.15; text-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+  .tart b.long { font-size: 12px; }
+  .tpic .tart svg { width: 74px; height: 74px; }
+  .tpic .tadd { left: auto; right: 8px; bottom: auto; top: 34px; }
+  @media (min-width: 900px) {
+    .tart { padding: 12px 14px; }
+    .tpic .tart svg { width: 112px; height: 112px; }
+    .tart b { font-size: 20px; }
+    .tart b.long { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -1041,7 +1059,7 @@
           <div class="adm-row" style="align-items:center;">
             <div>
               <div class="adm-name">Review photos</div>
-              <div class="adm-sub">Students see these before the test. The first photo is the card picture.</div>
+              <div class="adm-sub">Students study these before the test. They are not used as the card thumbnail.</div>
             </div>
             <button type="button" class="mini-btn primary" id="pAddBtn">+ Add photos</button>
           </div>
@@ -1632,6 +1650,57 @@
       desc: rule ? rule[2] : 'Practice questions on ' + name.replace(/[.”"\s]+$/, '') + '.'
     };
   }
+  // ---------- Card thumbnails ----------
+  // Every topic's thumbnail is drawn from its title: a picture and colour for
+  // the subject, with the title on top. Uploaded photos are not used here;
+  // they are only for the review before the test.
+  Object.assign(TOPIC_ICONS, {
+    shield: '<path d="M12 2.5 4 5.5V11c0 5 3.400 9 8 10.500 4.600-1.500 8-5.500 8-10.500V5.500z"/><path d="M12 8v7M8.500 11.500h7"/>',
+    drop: '<path d="M12 2.500S6 9.500 6 14a6 6 0 0 0 12 0c0-4.500-6-11.500-6-11.500z"/><path d="M3 8.500h.01M20 7h.01M20.500 18h.01M3.500 19h.01"/>',
+    thermo: '<path d="M14 14.500V5a2.500 2.500 0 0 0-5 0v9.500a4.500 4.500 0 1 0 5 0z"/><path d="M11.500 9v8M17 6h3M17 10h2"/>',
+    syringe: '<path d="m17 3 4 4M19 5l-3 3M14 6l4 4-8.500 8.500h-4v-4zM5.500 18.500 3 21M9 11l2 2M12 8l2 2"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4M11 20h9"/>',
+    chat: '<path d="M3 4h12v9H8l-5 4zM15 9h6v9l-4-3h-7v-2"/>',
+    bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="2"/>',
+    scale: '<path d="M12 3v18M7 21h10M4 7h16M4 7l-2.500 6a3 3 0 0 0 5.500 0zM20 7l-2.500 6a3 3 0 0 0 5.500 0z"/>',
+    people: '<circle cx="8" cy="8" r="3.500"/><circle cx="17" cy="9.500" r="2.800"/><path d="M2 20c0-4 2.500-6 6-6s6 2 6 6M15 14.500c4-.5 7 1.500 7 5"/>',
+    alert: '<path d="M12 3 2 20.500h20zM12 10v5M12 18h.01"/>',
+    lotus: '<path d="M12 20c-5 0-9-3.500-10-8 4 0 7 1.500 10 8zM12 20c5 0 9-3.500 10-8-4 0-7 1.500-10 8zM12 20c-3-3-4-7 0-13 4 6 3 10 0 13z"/>'
+  });
+  const THUMB_COLOURS_ = {
+    heart: ['#9f1239', '#fb7185'], lungs: ['#075985', '#38bdf8'], blood: ['#7f1d1d', '#ef4444'], vessel: ['#86198f', '#e879f9'],
+    baby: ['#9d174d', '#f472b6'], brain: ['#4c1d95', '#a78bfa'], spine: ['#334155', '#94a3b8'], kidney: ['#7c2d12', '#fb923c'],
+    stomach: ['#713f12', '#eab308'], pills: ['#065f46', '#34d399'], calc: ['#1e3a8a', '#60a5fa'], eye: ['#134e4a', '#2dd4bf'],
+    ribbon: ['#701a75', '#c084fc'], glucose: ['#155e75', '#22d3ee'], clip: ['#0f5c4d', '#2a9d8f'], shield: ['#14532d', '#4ade80'],
+    drop: ['#0c4a6e', '#7dd3fc'], thermo: ['#9a3412', '#fdba74'], syringe: ['#115e59', '#5eead4'], pen: ['#3730a3', '#818cf8'],
+    chat: ['#5b21b6', '#c4b5fd'], bed: ['#1e40af', '#93c5fd'], scale: ['#78350f', '#d97706'], people: ['#831843', '#f9a8d4'],
+    alert: ['#991b1b', '#f97316'], lotus: ['#581c87', '#d8b4fe']
+  };
+  // First match wins; topics not listed keep the picture from topicLook_.
+  const THUMB_RULES_ = [
+    [/cancer|oncolog|malignan|leukemia/i, 'ribbon'], [/handwash|hand hygiene/i, 'drop'], [/infection|asepsis|immun|safety and|patient safety/i, 'shield'],
+    [/vital sign/i, 'thermo'], [/medication admin|10 rights/i, 'syringe'], [/documentation|charting/i, 'pen'],
+    [/communication/i, 'chat'], [/position|admission|transfer|discharge/i, 'bed'], [/ethic|legal|professional standards/i, 'scale'],
+    [/delegation|prioriti[sz]ation|supervision/i, 'people'], [/emergenc|disaster|complex care/i, 'alert'],
+    [/fluid|electrolyte|acid.base/i, 'drop'], [/integument|skin|burn/i, 'shield'], [/reproduct/i, 'ribbon'],
+    [/growth and development/i, 'people'], [/schizo|bipolar|depress|anxiety|personality|mental|psych|suicid|disorder.*(mood|eating)/i, 'lotus'],
+    [/endocrine|thyroid/i, 'glucose']
+  ];
+  const ICON_NAME_ = new Map(Object.keys(TOPIC_ICONS).map((key) => [TOPIC_ICONS[key], key]));
+
+  function thumbHtml_(name, category) {
+    const short = name.replace(/^Part \d+ /, '').replace(/^Adult /, '').replace(/ Problems$/, '').replace(/[.”"\s]+$/, '').trim();
+    const rule = THUMB_RULES_.find((r) => r[0].test(name));
+    let key = rule ? rule[1] : ICON_NAME_.get(topicLook_(name).icon) || 'clip';
+    if (key === 'clip' && /psych/i.test(category || '')) key = 'lotus';
+    const colour = THUMB_COLOURS_[key];
+    const part = /^Part (\d+) /.exec(name);
+    return '<div class="tart" style="background:linear-gradient(135deg,' + colour[0] + ',' + colour[1] + ')" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24">' + TOPIC_ICONS[key] + '</svg>' +
+      (part ? '<i>Part ' + part[1] + '</i>' : '') +
+      '<b' + (short.length > 28 ? ' class="long"' : '') + '>' + esc_(short) + '</b></div>';
+  }
+
   // Most wrong answers a student can have and still reach PASS_THRESHOLD
   // (rounded the same way as the score on the results screen).
   function mistakesAllowed_(total) {
@@ -1827,7 +1896,7 @@
             shown.forEach((t) => {
               const name = t.shortLabel || t.label;
               const look = topicLook_(name);
-              const photo = testThumbs && testThumbs[t.key] && testThumbs[t.key].thumb ? testThumbs[t.key] : null;
+              const photos = testThumbs && testThumbs[t.key] ? testThumbs[t.key] : null;
               const saved = !t.completed ? getSavedProgress(t.key) : null;
               const inProgress = !!(saved && saved.index > 0);
               const passed = t.completed && t.bestPct >= PASS_THRESHOLD;
@@ -1850,9 +1919,8 @@
               card.tabIndex = 0;
               card.setAttribute('role', 'button');
               card.innerHTML =
-                '<div class="tpic c' + (sorted.indexOf(t) % 4) + (photo ? ' has-photo' : '') + '">' +
-                  (photo ? '<img alt="" src="' + esc_(photo.thumb) + '">' : '<svg viewBox="0 0 24 24" aria-hidden="true">' + look.icon + '</svg>') + badge +
-                  (student.isAdmin ? '<button type="button" class="tadd">' + (photo ? 'Edit photos' : '+ Add photos') + '</button>' : '') + '</div>' +
+                '<div class="tpic has-photo">' + thumbHtml_(name, t.category) + badge +
+                  (student.isAdmin ? '<button type="button" class="tadd">' + (photos ? 'Review photos (' + photos.count + ')' : '+ Review photos') + '</button>' : '') + '</div>' +
                 '<div class="tbody"><div class="tname">' + esc_(name) + '</div><div class="tdesc">' + esc_(look.desc) + '</div></div>' +
                 '<div class="tfoot">' + foot + '</div>';
               const open = () => enterQuiz(t.key, t.label, t.shortLabel);
@@ -3397,13 +3465,13 @@
         const item = document.createElement('div');
         item.className = 'pitem';
         item.innerHTML = '<img alt="Photo ' + (i + 1) + '" src="' + esc_(p.thumb) + '"><div class="adm-actions">' +
-          (i === 0 ? '<span class="pill ok">Card picture</span>' : '<button type="button" class="mini-btn" data-act="cover">Use on card</button>') +
+          (i === 0 ? '<span class="pill ok">Shown first</span>' : '<button type="button" class="mini-btn" data-act="cover">Show first</button>') +
           '<button type="button" class="mini-btn danger" data-act="delete">Delete</button></div>';
         const cover = item.querySelector('[data-act="cover"]');
         const change = (fn, msg) => adminCall_(fn, p.id)
           .then(() => adminMsg_(msg, 'ok'), adminErr_)
           .then(() => { if (currentTopic && currentTopic.sheet === sheet) loadPhotos_(); });
-        if (cover) cover.addEventListener('click', () => { cover.disabled = true; change('adminSetCoverPhoto', 'Card picture changed.'); });
+        if (cover) cover.addEventListener('click', () => { cover.disabled = true; change('adminSetCoverPhoto', 'Photo moved to the front.'); });
         armedDelete_(item.querySelector('[data-act="delete"]'), 'Delete', () => change('adminDeletePhoto', 'Photo deleted.'));
         grid.appendChild(item);
       });
